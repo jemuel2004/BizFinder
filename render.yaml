@@ -1,0 +1,41 @@
+# Render Blueprint: the BizFinder API (backend).
+#
+# Render → New → Blueprint → choose this repository; Render asks for the values marked sync: false.
+# Step-by-step guide (Neon database + Render backend + Vercel frontend): docs/DEPLOYMENT.md.
+#
+# The background worker (imports, statistics, duplicate checks) runs inside the API process
+# (WORKER=embedded): Render's free plan has no background workers or disks, and this way uploaded
+# import files stay on the machine that processes them. With nobody visiting, the worker sends no
+# database queries, so a Neon database can scale to zero.
+services:
+  - type: web
+    name: bizfinder-api
+    runtime: node
+    plan: free
+    region: singapore
+    # The backend uses the shared workspace package, so it installs and builds from the repository root.
+    buildCommand: npm ci --include=dev && npm run build -w backend
+    # Database updates (migrations) run first; with nothing new they take a second.
+    startCommand: npm run migrate -w backend && npm run start -w backend
+    # Answers without querying the database, so health checks don't keep Neon awake.
+    healthCheckPath: /api/health/live
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: WORKER
+        value: embedded
+      # Import uploads wait here until the worker reads them (free instances have no persistent disk).
+      - key: STORAGE_DIR
+        value: /tmp/bizfinder
+      # Neon's connection string (Dashboard → Connect). Pooled or direct both work; BizFinder uses the direct one.
+      - key: DATABASE_URL
+        sync: false
+      # The site's public address on Vercel, e.g. https://bizfinder.vercel.app (no trailing slash).
+      - key: APP_URL
+        sync: false
+      # Copy this generated value to the Vercel project as PROXY_SECRET.
+      - key: PROXY_SECRET
+        generateValue: true

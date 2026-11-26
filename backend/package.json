@@ -1,0 +1,58 @@
+{
+  "name": "@bizfinder/backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BizFinder REST API, background import worker and database tooling (PostgreSQL + PostGIS).",
+  "type": "module",
+  "scripts": {
+    "predev": "node src/database/local-db.mjs ensure",
+    "dev": "tsx watch --env-file-if-exists=.env.local src/server.ts",
+    "worker:dev": "tsx watch --env-file-if-exists=.env.local src/worker.ts",
+    "build": "tsup",
+    "start": "node --env-file-if-exists=.env.local dist/server.js",
+    "worker": "node --env-file-if-exists=.env.local dist/worker.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "db:setup": "node src/database/local-db.mjs setup",
+    "db:start": "node src/database/local-db.mjs start",
+    "db:stop": "node src/database/local-db.mjs stop",
+    "db:status": "node src/database/local-db.mjs status",
+    "db:psql": "node src/database/local-db.mjs psql",
+    "db:reset": "node src/database/local-db.mjs reset",
+    "db:migrate": "tsx --env-file-if-exists=.env.local src/database/migrate.ts",
+    "db:seed": "tsx --env-file-if-exists=.env.local src/database/seed.ts",
+    "data:geo": "tsx --env-file-if-exists=.env.local src/database/loaders/load-geography.ts",
+    "data:osm": "tsx --env-file-if-exists=.env.local src/database/loaders/import-osm.ts",
+    "import": "tsx --env-file-if-exists=.env.local src/database/loaders/import-files.ts",
+    "db:copy": "tsx --env-file-if-exists=.env.local src/database/copy-to.ts",
+    "migrate": "node --env-file-if-exists=.env.local dist/migrate.js",
+    "user:password": "tsx --env-file-if-exists=.env.local src/database/reset-password.ts"
+  },
+  "dependencies": {
+    "@bizfinder/shared": "*",
+    "cookie-parser": "^1.4.7",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "postgres": "^3.4.9",
+    "sax": "^1.6.1",
+    "sharp": "0.35.5",
+    "yauzl": "^3.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^22.19.0",
+    "@types/sax": "^1.2.7",
+    "@types/yauzl": "^3.4.0",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

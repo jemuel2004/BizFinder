@@ -1,0 +1,38 @@
+{
+  "name": "bizfinder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BizFinder: a Philippine-wide Points of Interest directory and geographic information system.",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "setup": "node scripts/start.mjs setup",
+    "start:dev": "node scripts/start.mjs dev",
+    "dev": "concurrently -k -n api,worker,web -c magenta,yellow,cyan \"npm run dev -w backend\" \"npm run worker:dev -w backend\" \"npm run dev -w frontend\"",
+    "dev:backend": "concurrently -k -n api,worker -c magenta,yellow \"npm run dev -w backend\" \"npm run worker:dev -w backend\"",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "build:backend": "npm run build -w backend",
+    "build:frontend": "npm run build -w frontend",
+    "start": "concurrently -k -n api,worker,web -c magenta,yellow,cyan \"npm run start -w backend\" \"npm run worker -w backend\" \"npm run start -w frontend\"",
+    "start:backend": "concurrently -k -n api,worker -c magenta,yellow \"npm run start -w backend\" \"npm run worker -w backend\"",
+    "start:frontend": "npm run start -w frontend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:seed": "npm run db:seed -w backend",
+    "data:geo": "npm run data:geo -w backend",
+    "data:osm": "npm run data:osm -w backend",
+    "import": "npm run import -w backend --",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w backend && npm run typecheck -w frontend",
+    "db:copy": "npm run db:copy -w backend --",
+    "user:password": "npm run user:password -w backend --"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

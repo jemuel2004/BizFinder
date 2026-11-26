@@ -1,0 +1,84 @@
+# BizFinder: the full stack on one machine (database, API, worker and website).
+#
+#   cp .env.docker.example .env        # then change the passwords
+#   docker compose up -d --build
+#   docker compose run --rm backend sh -c "node dist/load-geography.js && node dist/seed.js && node dist/import-osm.js"
+#
+# Open http://localhost:3000. The frontend and backend images are independent: in production
+# each can run on its own host or platform; only BACKEND_URL ties them together.
+
+name: bizfinder
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bizfinder
+      POSTGRES_USER: bizfinder
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "maintenance_work_mem=512MB", "-c", "max_wal_size=4GB", "-c", "timezone=Asia/Manila"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bizfinder -d bizfinder"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Applies pending migrations, then exits. The API and worker wait for it.
+  migrate:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    image: ${BACKEND_IMAGE:-bizfinder-backend}
+    command: ["node", "dist/migrate.js"]
+    environment: &backend-env
+      DATABASE_URL: postgres://bizfinder:${POSTGRES_PASSWORD}@db:5432/bizfinder
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@bizfinder.ph}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      BIZFINDER_DEMO: ${BIZFINDER_DEMO:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    depends_on:
+      db: { condition: service_healthy }
+
+  backend:
+    image: ${BACKEND_IMAGE:-bizfinder-backend}
+    restart: unless-stopped
+    environment: *backend-env
+    volumes: &backend-volumes
+      - storage:/app/backend/storage
+      - data:/app/backend/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # Not published: only the frontend talks to the API. Uncomment to call it directly.
+    # ports: ["4000:4000"]
+
+  worker:
+    image: ${BACKEND_IMAGE:-bizfinder-backend}
+    restart: unless-stopped
+    command: ["node", "dist/worker.js"]
+    environment: *backend-env
+    volumes: *backend-volumes
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: ${FRONTEND_IMAGE:-bizfinder-frontend}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:4000
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      BIZFINDER_DEMO: ${BIZFINDER_DEMO:-}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      backend: { condition: service_healthy }
+
+volumes:
+  db-data:
+  storage:
+  data:
