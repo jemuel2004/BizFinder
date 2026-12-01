@@ -40,7 +40,7 @@ export function Dialog({
                     <D.Title className="text-base font-semibold tracking-tight">{title}</D.Title>
                     {description ? <D.Description className="mt-0.5 text-sm text-muted">{description}</D.Description> : <D.Description className="sr-only">{typeof title === "string" ? title : "Dialog"}</D.Description>}
                   </div>
-                  <D.Close className="-mr-2 rounded-lg p-1.5 text-subtle transition-colors hover:bg-surface-muted hover:text-foreground" aria-label="Close">
+                  <D.Close className="-mr-2 grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition-colors hover:bg-surface-muted hover:text-foreground pointer-coarse:size-10" aria-label="Close">
                     <X className="size-4" />
                   </D.Close>
                 </div>
@@ -60,7 +60,13 @@ export function Sheet({
   open, onOpenChange, title, children, side = "right", className,
 }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; side?: "left" | "right" | "bottom"; className?: string }) {
   const from = side === "left" ? { x: "-100%" } : side === "right" ? { x: "100%" } : { y: "100%" };
-  const pos = side === "left" ? "inset-y-0 left-0 w-[min(88vw,360px)]" : side === "right" ? "inset-y-0 right-0 w-[min(92vw,420px)]" : "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-3xl";
+  // The padding keeps the content clear of the notch and the home indicator (the viewport uses viewport-fit=cover).
+  const pos =
+    side === "left"
+      ? "inset-y-0 left-0 w-[min(88vw,360px)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)]"
+      : side === "right"
+        ? "inset-y-0 right-0 w-[min(92vw,420px)] pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
+        : "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]";
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <AnimatePresence>
@@ -77,10 +83,10 @@ export function Sheet({
                 exit={from}
                 transition={{ type: "spring", stiffness: 320, damping: 34 }}
               >
-                <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+                <div className="flex items-center justify-between gap-3 border-b border-line py-2.5 pl-5 pr-3">
                   <D.Title className="text-[15px] font-semibold">{title}</D.Title>
                   <D.Description className="sr-only">{title}</D.Description>
-                  <D.Close className="rounded-lg p-1.5 text-subtle hover:bg-surface-muted hover:text-foreground" aria-label="Close">
+                  <D.Close className="grid size-9 shrink-0 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground pointer-coarse:size-10" aria-label="Close">
                     <X className="size-4" />
                   </D.Close>
                 </div>

@@ -6,8 +6,9 @@ import { getMeta } from "@/lib/meta";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const meta = await getMeta();
+  // data-public-shell: the map page turns this column into a full-window screen ("The map screen" in globals.css).
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-public-shell className="flex min-h-dvh flex-col">
       <Announcement />
       <SiteHeader />
       <PrintLetterhead />

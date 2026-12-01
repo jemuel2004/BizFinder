@@ -59,7 +59,7 @@ export default async function InsightsPage() {
             <h2 className="text-sm font-semibold">Records by region</h2>
             <p className="mt-0.5 text-xs text-muted">Number of records</p>
             <BarList className="mt-5" items={o.byRegion.map((r) => ({ key: r.code, label: r.name, value: r.count, href: `/areas/${r.code}` }))} limit={8} />
-            <Link href="/areas" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary">All regions <ArrowRight className="size-4" /></Link>
+            <Link href="/areas" className="-mb-2 mt-2 inline-flex items-center gap-1.5 py-2 text-sm font-medium text-primary">All regions <ArrowRight className="size-4" /></Link>
           </Reveal>
           <Reveal className="card p-6" delay={0.1}>
             <h2 className="text-sm font-semibold">How complete the records are</h2>
@@ -83,25 +83,32 @@ export default async function InsightsPage() {
             </div>
           )}
         </div>
+        {/* On phones the province and the density move under the name and the count, so the table fits the screen. */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full text-sm sm:min-w-[560px]">
             <thead>
               <tr className="border-b border-line text-left text-xs text-subtle">
-                <th className="px-6 py-3 font-medium">City / municipality</th>
-                <th className="px-3 py-3 font-medium">Province</th>
+                <th className="px-4 py-3 font-medium sm:px-6">City / municipality</th>
+                <th className="hidden px-3 py-3 font-medium sm:table-cell">Province</th>
                 <th className="px-3 py-3 text-right font-medium">Records</th>
-                <th className="px-3 py-3 text-right font-medium">Per 100 km²</th>
-                <th className="px-6 py-3 text-right font-medium">Coverage</th>
+                <th className="hidden px-3 py-3 text-right font-medium sm:table-cell">Per 100 km²</th>
+                <th className="px-4 py-3 text-right font-medium sm:px-6">Coverage</th>
               </tr>
             </thead>
             <tbody>
               {o.leastCovered.map((a) => (
                 <tr key={a.code} className="border-b border-line/60 last:border-0 hover:bg-surface-muted/60">
-                  <td className="px-6 py-2.5"><Link href={`/areas/${a.code}`} className="hover:text-primary">{a.name}</Link></td>
-                  <td className="px-3 py-2.5 text-muted">{a.parentName}</td>
-                  <td className="num px-3 py-2.5 text-right">{formatNumber(a.count)}</td>
-                  <td className="num px-3 py-2.5 text-right text-muted">{formatDecimal(a.density, 1)}</td>
-                  <td className="px-6 py-2.5 text-right"><CoveragePill level={a.coverage} /></td>
+                  <td className="px-4 py-2.5 sm:px-6">
+                    <Link href={`/areas/${a.code}`} className="hover:text-primary pointer-coarse:-my-2 pointer-coarse:inline-block pointer-coarse:py-2">{a.name}</Link>
+                    <span className="block text-xs text-muted sm:hidden">{a.parentName}</span>
+                  </td>
+                  <td className="hidden px-3 py-2.5 text-muted sm:table-cell">{a.parentName}</td>
+                  <td className="num px-3 py-2.5 text-right">
+                    {formatNumber(a.count)}
+                    <span className="block text-xs text-muted sm:hidden">{formatDecimal(a.density, 1)}/100 km²</span>
+                  </td>
+                  <td className="num hidden px-3 py-2.5 text-right text-muted sm:table-cell">{formatDecimal(a.density, 1)}</td>
+                  <td className="px-4 py-2.5 text-right sm:px-6"><CoveragePill level={a.coverage} /></td>
                 </tr>
               ))}
             </tbody>

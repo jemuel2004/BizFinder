@@ -22,12 +22,12 @@ export default async function SourcePage({ params }: { params: Promise<{ id: str
   const batchStatus = new Map(d.batches.map((b) => [b.id, b.status]));
   return (
     <div className="space-y-6">
-      <Link href="/admin/sources" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground"><ArrowLeft className="size-4" /> Sources</Link>
+      <Link href="/admin/sources" className="-my-2 inline-flex items-center gap-1.5 self-start py-2 text-sm text-muted hover:text-foreground"><ArrowLeft className="size-4" /> Sources</Link>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">{SOURCE_KIND_LABELS[s.kind]}</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">{s.name}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted">{s.description ?? "No description."} {s.homepageUrl && <a href={s.homepageUrl} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1">Website <ExternalLink className="size-3" /></a>}</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted">{s.description ?? "No description."} {s.homepageUrl && <a href={s.homepageUrl} target="_blank" rel="noreferrer" className="link -my-2 inline-flex items-center gap-1 py-2">Website <ExternalLink className="size-3" /></a>}</p>
         </div>
         <SourceActions source={s} canManage={can(me.role, "sources.manage")} canImport={can(me.role, "imports.manage")} />
       </div>
@@ -46,7 +46,7 @@ export default async function SourcePage({ params }: { params: Promise<{ id: str
               {d.versions.map((v) => (
                 <tr key={v.id} className="border-b border-line/60 last:border-0">
                   <td className="px-6 py-3"><span className="font-medium">{v.label}</span>{v.isFullSnapshot && <span className="ml-2 text-xs text-subtle">snapshot</span>}</td>
-                  <td className="px-3 py-3">{v.batchId ? <Link href={`/admin/imports/${v.batchId}`} className="inline-flex"><ImportStatus status={batchStatus.get(v.batchId) ?? "completed"} /></Link> : "—"}</td>
+                  <td className="px-3 py-3">{v.batchId ? <Link href={`/admin/imports/${v.batchId}`} className="-my-2 inline-flex py-2"><ImportStatus status={batchStatus.get(v.batchId) ?? "completed"} /></Link> : "—"}</td>
                   <td className="num px-3 py-3 text-right">{formatNumber(v.stats.inserted)}</td>
                   <td className="num px-3 py-3 text-right">{formatNumber(v.stats.updated)}</td>
                   <td className="num px-3 py-3 text-right">{formatNumber(v.stats.unchanged)}</td>

@@ -30,10 +30,11 @@ export default async function AreaPage({ params }: Params) {
   const filterKey = a.level === "barangay" ? null : a.level;
   return (
     <div className="page py-8 sm:py-10">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
-        <Link href="/areas" className="hover:text-foreground">Areas</Link>
+      {/* The links keep their look; the padding (cancelled by the negative margin) makes them easier to tap. */}
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+        <Link href="/areas" className="-my-2 py-2 hover:text-foreground">Areas</Link>
         {a.parents.map((p) => (
-          <span key={p.code} className="inline-flex items-center gap-1.5"><span className="text-subtle">/</span><Link href={`/areas/${p.code}`} className="hover:text-foreground">{display(p.name)}</Link></span>
+          <span key={p.code} className="inline-flex items-center gap-1.5"><span className="text-subtle">/</span><Link href={`/areas/${p.code}`} className="-my-2 py-2 hover:text-foreground">{display(p.name)}</Link></span>
         ))}
       </nav>
       <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -61,7 +62,7 @@ export default async function AreaPage({ params }: Params) {
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         {a.bbox && (
           <Reveal className="card overflow-hidden">
-            <LazyAreaMap code={a.code} level={a.level} bbox={a.bbox} categories={meta?.categories ?? []} className="h-[440px]" />
+            <LazyAreaMap code={a.code} level={a.level} bbox={a.bbox} categories={meta?.categories ?? []} className="h-[320px] sm:h-[440px]" />
           </Reveal>
         )}
         <Reveal className="card p-6" delay={0.05}>
@@ -88,22 +89,26 @@ export default async function AreaPage({ params }: Params) {
         <Reveal className="card mt-6 overflow-hidden">
           <h2 className="border-b border-line px-6 py-4 text-sm font-semibold">{a.childLevel === "city" ? "Cities and municipalities" : a.childLevel === "province" ? "Provinces and districts" : "Barangays"} <span className="font-normal text-subtle">({formatNumber(a.children.length)})</span></h2>
           <div className="max-h-[520px] overflow-auto scrollbar-thin">
-            <table className="w-full min-w-[520px] text-sm">
+            {/* On phones the density moves under the count, so the table fits the screen. */}
+            <table className="w-full text-sm sm:min-w-[520px]">
               <thead className="sticky top-0 bg-surface">
                 <tr className="border-b border-line text-left text-xs text-subtle">
-                  <th className="px-6 py-3 font-medium">Name</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Name</th>
                   <th className="px-3 py-3 text-right font-medium">Records</th>
-                  {a.childLevel !== "barangay" && <th className="px-3 py-3 text-right font-medium">Per 100 km²</th>}
-                  <th className="px-6 py-3 text-right font-medium">Coverage</th>
+                  {a.childLevel !== "barangay" && <th className="hidden px-3 py-3 text-right font-medium sm:table-cell">Per 100 km²</th>}
+                  <th className="px-4 py-3 text-right font-medium sm:px-6">Coverage</th>
                 </tr>
               </thead>
               <tbody>
                 {a.children.map((c) => (
                   <tr key={c.code} className="border-b border-line/60 last:border-0 hover:bg-surface-muted/60">
-                    <td className="px-6 py-2.5">{a.childLevel === "barangay" ? c.name : <Link href={`/areas/${c.code}`} className="hover:text-primary">{display(c.name)}</Link>}</td>
-                    <td className="num px-3 py-2.5 text-right">{formatNumber(c.count)}</td>
-                    {a.childLevel !== "barangay" && <td className="num px-3 py-2.5 text-right text-muted">{formatDecimal(c.density, 1)}</td>}
-                    <td className="px-6 py-2.5 text-right"><CoveragePill level={c.coverage} /></td>
+                    <td className="px-4 py-2.5 sm:px-6">{a.childLevel === "barangay" ? c.name : <Link href={`/areas/${c.code}`} className="hover:text-primary pointer-coarse:-my-2 pointer-coarse:inline-block pointer-coarse:py-2">{display(c.name)}</Link>}</td>
+                    <td className="num px-3 py-2.5 text-right">
+                      {formatNumber(c.count)}
+                      {a.childLevel !== "barangay" && <span className="block text-xs text-muted sm:hidden">{formatDecimal(c.density, 1)}/100 km²</span>}
+                    </td>
+                    {a.childLevel !== "barangay" && <td className="num hidden px-3 py-2.5 text-right text-muted sm:table-cell">{formatDecimal(c.density, 1)}</td>}
+                    <td className="px-4 py-2.5 text-right sm:px-6"><CoveragePill level={c.coverage} /></td>
                   </tr>
                 ))}
               </tbody>

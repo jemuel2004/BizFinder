@@ -65,13 +65,17 @@ export function SearchBox({ defaultValue = "", placeholder = "Search hospitals, 
             } else if (e.key === "Escape") setFocus(false);
           }}
           placeholder={placeholder}
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          spellCheck={false}
           role="combobox"
           aria-label="Search places"
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
-          className={cn("min-w-0 flex-1 bg-transparent outline-none", size === "lg" ? "text-base" : "text-[15px]", tone === "ink" ? "placeholder:text-[#868b98]" : "placeholder:text-subtle")}
+          className={cn("h-full min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden", size === "lg" ? "text-base" : "text-[15px]", tone === "ink" ? "placeholder:text-[#868b98]" : "placeholder:text-subtle")}
         />
         <button type="submit" className={cn("inline-flex shrink-0 items-center justify-center rounded-xl bg-primary font-medium text-primary-foreground transition-all hover:bg-primary-hover hover:shadow-glow active:scale-[0.97]", size === "lg" ? "h-11 px-5 text-sm" : "h-9 px-4 text-sm")}>
           Search

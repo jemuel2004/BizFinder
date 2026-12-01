@@ -37,7 +37,10 @@ export function ExploreMap({ categories, heatRadius, defaultBasemap }: Props) {
   const [selected, setSelected] = useState<PoiDetail | null>(null);
   const [inView, setInView] = useState<{ items: PoiSummary[]; total: number; capped: boolean } | null>(null);
   const [zoom, setZoom] = useState(5);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // Phones and short screens start folded (search and categories); from 640px the panel shows everything anyway.
+  const [panelOpen, setPanelOpen] = useState(false);
+  // "Open in the map" links (?place=ID): read once, because the effect below rewrites the address before the map loads.
+  const initialPlace = useRef(Number(params.get("place")) || 0);
   const [allCats, setAllCats] = useState(false);
   const visible = useMemo(() => categories.filter((c) => c.count > 0), [categories]);
 
@@ -158,8 +161,7 @@ export function ExploreMap({ categories, heatRadius, defaultBasemap }: Props) {
       setMeasurePts((pts) => (pts.length >= 2 ? [[e.lngLat.lng, e.lngLat.lat]] : [...pts, [e.lngLat.lng, e.lngLat.lat]]));
     });
     void loadInView(map, filtersRef.current);
-    const sel = Number(params.get("place"));
-    if (sel) void pick(sel);
+    if (initialPlace.current) void pick(initialPlace.current);
   };
 
   const closePlace = () => {
@@ -170,66 +172,99 @@ export function ExploreMap({ categories, heatRadius, defaultBasemap }: Props) {
   const distance = measurePts.length === 2 ? haversine({ lon: measurePts[0][0], lat: measurePts[0][1] }, { lon: measurePts[1][0], lat: measurePts[1][1] }) : null;
 
   return (
-    <div className="relative h-[calc(100dvh-4rem)] w-full">
-      <MapCanvas className="h-full w-full" basemaps defaultBasemap={defaultBasemap} center={initialView?.center} zoom={initialView?.zoom} onReady={onReady}>
+    // data-map-screen: the page fills the window and never scrolls ("The map screen" in globals.css). On phones the
+    // panel is a sheet along the bottom, so the bottom map controls sit above its folded height (--map-inset-bottom).
+    <div data-map-screen className="relative h-[calc(100dvh-4rem)] w-full max-sm:[--map-inset-bottom:calc(7.5rem+env(safe-area-inset-bottom))]">
+      <MapCanvas className="h-full w-full" basemaps cooperative={false} defaultBasemap={defaultBasemap} center={initialView?.center} zoom={initialView?.zoom} onReady={onReady}>
         <AnimatePresence>
           {measure && (
-            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="glass absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full px-4 py-2 text-sm shadow-lg">
+            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} role="status" className="glass absolute left-3 right-[3.75rem] top-3 z-10 rounded-2xl px-4 py-2 text-center text-sm shadow-lg sm:left-1/2 sm:right-auto sm:top-4 sm:-translate-x-1/2 sm:rounded-full">
               {distance !== null ? (
                 <span><strong className="font-semibold">{formatDistance(distance)}</strong> <span className="text-muted">straight-line distance</span></span>
               ) : (
-                <span className="text-muted">Click two points on the map to measure</span>
+                <span className="text-muted"><span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> two points on the map to measure</span>
               )}
             </motion.div>
           )}
         </AnimatePresence>
       </MapCanvas>
 
-      {/* Panel */}
-      <div className={cn("pointer-events-none absolute inset-x-2 bottom-2 z-20 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-4 sm:w-[380px]", "max-h-[calc(100%-1rem)]")}>
-        <div className="glass pointer-events-auto flex max-h-[55dvh] flex-col overflow-hidden rounded-2xl shadow-lg sm:max-h-[calc(100dvh-6rem)]">
-          <div className="space-y-3 border-b border-line/70 p-3">
+      {/* Panel. Phones: a sheet along the bottom, folded to the search and a row of categories that scrolls sideways;
+          the toggle unfolds the view switch, tools and list. From 640px: a card at the top left, always unfolded,
+          except on short screens (a phone held sideways), which fold it like a phone. */}
+      <div className="pointer-events-none absolute inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-20 flex max-h-[calc(100%-1rem)] flex-col sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-4 sm:max-h-[calc(100%-2rem)] sm:w-[380px] sm:short:w-[320px]">
+        <div className="glass pointer-events-auto flex min-h-0 max-h-[55dvh] flex-col overflow-hidden rounded-2xl shadow-lg sm:max-h-none">
+          <div className="space-y-2 border-b border-line/70 p-2 sm:space-y-3 sm:p-3 short:space-y-2 short:p-2">
             <form
+              role="search"
               onSubmit={(e) => {
                 e.preventDefault();
                 setQuery(q);
+                // Put the keyboard away on touch screens, so the filtered map is in view.
+                if (window.matchMedia("(pointer: coarse)").matches) (document.activeElement as HTMLElement | null)?.blur();
               }}
-              className="flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-primary"
+              className="flex h-11 items-center gap-1 rounded-xl border border-line bg-surface pl-3 pr-1 focus-within:border-primary"
             >
-              <Search className="size-4 text-subtle" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter the map by name…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle" aria-label="Filter the map by name" />
-              {query && (
-                <button type="button" onClick={() => { setQ(""); setQuery(""); }} aria-label="Clear" className="text-subtle hover:text-foreground"><X className="size-4" /></button>
+              <Search className="size-4 shrink-0 text-subtle" />
+              <input
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Filter the map by name…"
+                className="h-full min-w-0 flex-1 bg-transparent pl-1 text-sm outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
+                aria-label="Filter the map by name"
+              />
+              {(q || query) && (
+                <button type="button" onClick={() => { setQ(""); setQuery(""); }} aria-label="Clear the filter" className="grid size-9 shrink-0 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground"><X className="size-4" /></button>
               )}
-              <button type="button" onClick={() => setPanelOpen((o) => !o)} className="text-subtle sm:hidden" aria-label="Toggle panel">
-                <ChevronDown className={cn("size-4 transition-transform", !panelOpen && "rotate-180")} />
+              <button
+                type="button"
+                onClick={() => setPanelOpen((o) => !o)}
+                aria-expanded={panelOpen}
+                aria-label={panelOpen ? "Hide the list and map tools" : "Show the list and map tools"}
+                title={panelOpen ? "Hide the list and map tools" : "Show the list and map tools"}
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-muted hover:text-foreground sm:hidden short:grid"
+              >
+                {/* Points the way the panel unfolds: up from the bottom sheet, down from the card at the top. */}
+                <ChevronDown className={cn("size-5 transition-transform", panelOpen ? "sm:short:rotate-180" : "max-sm:rotate-180")} />
               </button>
             </form>
-            <div className={cn(!panelOpen && "hidden sm:block")}>
-              <div className="flex items-center justify-between px-0.5">
+            <div>
+              <div className="flex items-center justify-between px-0.5 max-sm:hidden short:hidden">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-subtle">Categories</p>
                 {cats.length > 0 && (
-                  <button type="button" onClick={() => setCats([])} className="text-[11px] font-medium text-primary hover:underline">Clear {cats.length}</button>
+                  <button type="button" onClick={() => setCats([])} className="-my-1.5 rounded-md px-1.5 py-1.5 text-xs font-medium text-primary hover:underline">Clear {cats.length}</button>
                 )}
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {visible.filter((c, i) => allCats || i < COLLAPSED || cats.includes(c.id)).map((c) => {
+              {/* One row that scrolls sideways on phones and short screens; wrapped, with "+N more", elsewhere. */}
+              <div role="group" aria-label="Categories" className="-my-1 flex gap-1.5 overflow-x-auto py-1 scrollbar-none max-sm:-mx-2 max-sm:px-2 sm:mt-1 sm:flex-wrap sm:overflow-visible short:mt-0 short:flex-nowrap short:overflow-x-auto">
+                {cats.length > 0 && (
+                  <button type="button" onClick={() => setCats([])} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-foreground px-3 text-xs font-medium text-background sm:hidden short:inline-flex pointer-coarse:h-9">
+                    <X className="size-3.5" /> Clear {cats.length}
+                  </button>
+                )}
+                {visible.map((c, i) => {
                   const on = cats.includes(c.id);
+                  const folded = !allCats && i >= COLLAPSED && !on;
                   return (
-                    <button key={c.id} type="button" onClick={() => toggleCat(c.id)} aria-pressed={on} title={c.name} className={cn("inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all", on ? "border-transparent text-white shadow-sm" : "border-line bg-surface text-muted hover:border-line-strong hover:text-foreground")} style={on ? { background: c.color } : undefined}>
+                    <button key={c.id} type="button" onClick={() => toggleCat(c.id)} aria-pressed={on} title={c.name} className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all pointer-coarse:h-9 pointer-coarse:px-3", on ? "border-transparent text-white shadow-sm" : "border-line bg-surface text-muted hover:border-line-strong hover:text-foreground", folded && "sm:hidden short:inline-flex")} style={on ? { background: c.color } : undefined}>
                       {!on && <span className="size-2 rounded-full" style={{ background: c.color }} />}
                       {c.short}
                     </button>
                   );
                 })}
                 {visible.length > COLLAPSED && (
-                  <button type="button" onClick={() => setAllCats((v) => !v)} className="inline-flex h-7 items-center rounded-full px-2.5 text-xs font-medium text-primary hover:bg-primary-soft">
+                  <button type="button" onClick={() => setAllCats((v) => !v)} className="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium text-primary hover:bg-primary-soft max-sm:hidden short:hidden pointer-coarse:h-9">
                     {allCats ? "Show fewer" : `+${visible.length - COLLAPSED} more`}
                   </button>
                 )}
               </div>
             </div>
-            <div className={cn("flex items-center gap-2 border-t border-line/70 pt-3", !panelOpen && "hidden sm:flex")}>
+            <div className={cn("flex items-center gap-2 border-t border-line/70 pt-3 short:pt-2", !panelOpen && "max-sm:hidden short:hidden")}>
               <Segmented<"places" | "density">
                 size="sm"
                 value={heat ? "density" : "places"}
@@ -240,21 +275,21 @@ export function ExploreMap({ categories, heatRadius, defaultBasemap }: Props) {
                 ]}
               />
               <div className="ml-auto flex items-center gap-1">
-                <button type="button" onClick={() => { setMeasure((m) => !m); setMeasurePts([]); }} aria-pressed={measure} title="Measure a distance" aria-label="Measure a distance" className={cn("grid size-8 place-items-center rounded-lg transition-colors", measure ? "bg-accent text-ink" : "text-muted hover:bg-surface-muted hover:text-foreground")}>
+                <button type="button" onClick={() => { setMeasure((m) => !m); setMeasurePts([]); }} aria-pressed={measure} title="Measure a distance" aria-label="Measure a distance" className={cn("grid size-8 place-items-center rounded-lg transition-colors pointer-coarse:size-10", measure ? "bg-accent text-ink" : "text-muted hover:bg-surface-muted hover:text-foreground")}>
                   <Ruler className="size-4" />
                 </button>
-                <Link href="/nearby" title="What's nearby" aria-label="What's nearby" className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground">
+                <Link href="/nearby" title="What's nearby" aria-label="What's nearby" className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground pointer-coarse:size-10">
                   <Navigation className="size-4" />
                 </Link>
               </div>
             </div>
           </div>
 
-          <div className={cn("min-h-0 flex-1 overflow-y-auto scrollbar-thin", !panelOpen && "hidden sm:block")}>
+          <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin", !panelOpen && "max-sm:hidden short:hidden")}>
             <AnimatePresence mode="wait">
               {selected ? (
                 <motion.div key={`sel-${selected.id}`} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.22 }} className="p-2.5">
-                  <button type="button" onClick={closePlace} className="mb-2 px-1.5 text-xs font-medium text-muted hover:text-foreground">← Back to places in view</button>
+                  <button type="button" onClick={closePlace} className="mb-1 inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-medium text-muted hover:bg-surface-muted hover:text-foreground pointer-coarse:min-h-10">← Back to places in view</button>
                   <PlacePreview place={selected} onClose={closePlace} className="shadow-sm" />
                 </motion.div>
               ) : (

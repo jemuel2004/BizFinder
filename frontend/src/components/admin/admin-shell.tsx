@@ -126,7 +126,7 @@ export function AdminShell({ user: initialUser, counts, children }: {
         <header data-print="hide" className="glass sticky top-0 z-30 flex h-14 items-center gap-3 border-x-0 border-t-0 px-4 sm:px-6">
           <span aria-hidden className="header-aura" />
           <span aria-hidden className="header-glow" />
-          <button type="button" onClick={() => setMenu(true)} className="rounded-lg p-1.5 text-muted lg:hidden" aria-label="Open navigation"><Menu className="size-5" /></button>
+          <button type="button" onClick={() => setMenu(true)} className="-ml-2 grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-muted hover:text-foreground lg:hidden" aria-label="Open navigation"><Menu className="size-5" /></button>
           <div className="flex-1" />
           <Link href="/" className="glow-ring hidden h-9 items-center gap-2 rounded-full pl-3 pr-3.5 text-[13px] font-medium text-foreground sm:inline-flex" title="Open the public site">
             <Globe className="size-4 text-primary" /> View portal <ArrowUpRight className="size-3.5 text-subtle" />

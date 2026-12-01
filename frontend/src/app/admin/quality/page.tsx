@@ -98,21 +98,24 @@ export default async function QualityPage() {
         </div>
       </div>
       <div className="card overflow-hidden">
-        <h2 className="border-b border-line px-6 py-4 text-sm font-semibold">Quality by source</h2>
+        <h2 className="border-b border-line px-4 py-4 text-sm font-semibold sm:px-6">Quality by source</h2>
+        {/* Phones: source, records and completeness; verified and incomplete counts from 640px. */}
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-line text-left text-xs text-subtle"><th className="px-6 py-3 font-medium">Source</th><th className="px-3 py-3 text-right font-medium">Records</th><th className="px-3 py-3 text-right font-medium">Avg. completeness</th><th className="px-3 py-3 text-right font-medium">Verified</th><th className="px-6 py-3 text-right font-medium">Incomplete</th></tr></thead>
+          <thead><tr className="border-b border-line text-left text-xs text-subtle"><th className="px-4 py-3 font-medium sm:px-6">Source</th><th className="px-3 py-3 text-right font-medium">Records</th><th className="px-3 py-3 text-right font-medium">Avg. completeness</th><th className="hidden px-3 py-3 text-right font-medium sm:table-cell">Verified</th><th className="hidden px-6 py-3 text-right font-medium sm:table-cell">Incomplete</th></tr></thead>
           <tbody>
             {q.bySource.map((s) => (
               <tr key={s.id} className="border-b border-line/60 last:border-0">
-                <td className="px-6 py-3">{can(me.role, "sources.view") ? <Link href={`/admin/sources/${s.id}`} className="hover:text-primary">{s.name}</Link> : s.name}</td>
+                <td className="px-4 py-3 sm:px-6">{can(me.role, "sources.view") ? <Link href={`/admin/sources/${s.id}`} className="hover:text-primary">{s.name}</Link> : s.name}</td>
                 <td className="num px-3 py-3 text-right">{formatNumber(s.n)}</td>
                 <td className="num px-3 py-3 text-right">{s.avg}%</td>
-                <td className="num px-3 py-3 text-right">{formatNumber(s.verified)}</td>
-                <td className="num px-6 py-3 text-right">{formatNumber(s.incomplete)}</td>
+                <td className="num hidden px-3 py-3 text-right sm:table-cell">{formatNumber(s.verified)}</td>
+                <td className="num hidden px-6 py-3 text-right sm:table-cell">{formatNumber(s.incomplete)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

@@ -64,13 +64,13 @@ export function ChoroplethMap({ level, category, densities, selected, onSelect, 
           });
         }}
       />
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
         <span>Records per 100 km²</span>
         <div className="flex items-center">
           {RAMP.map((c, i) => (
             <div key={c} className="flex flex-col items-center">
-              <span className="block h-2.5 w-9 first:rounded-l last:rounded-r" style={{ background: c }} />
-              <span className="num mt-1 text-[10px] text-subtle">{i === 0 ? "0" : formatDecimal(breaks[i - 1], breaks[i - 1] < 10 ? 1 : 0)}</span>
+              <span className="block h-2.5 w-8 first:rounded-l last:rounded-r sm:w-9" style={{ background: c }} />
+              <span className="num mt-1 text-[11px] text-subtle">{i === 0 ? "0" : formatDecimal(breaks[i - 1], breaks[i - 1] < 10 ? 1 : 0)}</span>
             </div>
           ))}
         </div>

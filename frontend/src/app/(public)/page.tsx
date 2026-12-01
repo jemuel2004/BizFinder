@@ -89,7 +89,7 @@ export default async function HomePage() {
             <p className="eyebrow">Browse</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight">Every kind of place, <span className="font-display font-normal italic">organized</span></h2>
           </div>
-          <Link href="/directory" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:gap-2.5 transition-all">
+          <Link href="/directory" className="-my-2 inline-flex items-center gap-1.5 self-start py-2 text-sm font-medium text-primary transition-all hover:gap-2.5 sm:self-auto">
             Open the directory <ArrowRight className="size-4" />
           </Link>
         </Reveal>

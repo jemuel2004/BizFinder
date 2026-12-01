@@ -36,7 +36,7 @@ export function ThemeToggle({ className, tone = "default" }: { className?: strin
       aria-label={`${label}. Change theme`}
       title={label}
       className={cn(
-        "inline-flex size-9 items-center justify-center rounded-full transition-colors",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors pointer-coarse:size-10",
         tone === "ink" ? "text-ink-muted hover:bg-white/10 hover:text-white" : "text-muted hover:bg-surface-muted hover:text-foreground",
         className,
       )}

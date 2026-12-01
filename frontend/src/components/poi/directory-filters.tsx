@@ -73,7 +73,7 @@ export function DirectoryFilters({ categories, regions }: { categories: Category
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-subtle">Category</h3>
         <ul className="space-y-0.5">
           <li>
-            <button type="button" onClick={() => set({ cat: null, sub: null })} className={cn("flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition-colors", !selected ? "bg-primary-soft font-medium text-primary-ink" : "text-muted hover:bg-surface-muted hover:text-foreground")}>
+            <button type="button" onClick={() => set({ cat: null, sub: null })} aria-pressed={!selected} className={cn("flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition-colors pointer-coarse:py-2.5", !selected ? "bg-primary-soft font-medium text-primary-ink" : "text-muted hover:bg-surface-muted hover:text-foreground")}>
               All categories
             </button>
           </li>
@@ -84,7 +84,8 @@ export function DirectoryFilters({ categories, regions }: { categories: Category
                 <button
                   type="button"
                   onClick={() => set({ cat: active ? null : String(c.id), sub: null })}
-                  className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors", active ? "bg-primary-soft font-medium text-primary-ink" : "text-muted hover:bg-surface-muted hover:text-foreground")}
+                  aria-pressed={active}
+                  className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors pointer-coarse:py-2", active ? "bg-primary-soft font-medium text-primary-ink" : "text-muted hover:bg-surface-muted hover:text-foreground")}
                 >
                   <CategoryIcon category={c} size="sm" />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
@@ -94,7 +95,7 @@ export function DirectoryFilters({ categories, regions }: { categories: Category
                   <ul className="my-1.5 ml-[22px] space-y-0.5 border-l border-line pl-3">
                     {c.subcategories.filter((s) => s.count > 0).map((s) => (
                       <li key={s.id}>
-                        <button type="button" onClick={() => set({ sub: sub === s.id ? null : String(s.id), cat: String(c.id) })} className={cn("flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-[13px] transition-colors", sub === s.id ? "font-medium text-primary" : "text-muted hover:text-foreground")}>
+                        <button type="button" onClick={() => set({ sub: sub === s.id ? null : String(s.id), cat: String(c.id) })} aria-pressed={sub === s.id} className={cn("flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors pointer-coarse:py-2.5", sub === s.id ? "font-medium text-primary" : "text-muted hover:text-foreground")}>
                           <span className="truncate">{s.name}</span>
                           <span className="num text-xs text-subtle">{formatCompact(s.count)}</span>
                         </button>
@@ -132,14 +133,14 @@ export function DirectoryFilters({ categories, regions }: { categories: Category
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-subtle">Has</h3>
         <div className="space-y-1">
           {HAS.map((h) => (
-            <button key={h.key} type="button" onClick={() => toggleHas(h.key)} className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left text-sm text-muted hover:text-foreground">
+            <button key={h.key} type="button" role="checkbox" aria-checked={has.includes(h.key)} onClick={() => toggleHas(h.key)} className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left text-sm text-muted hover:text-foreground pointer-coarse:py-2.5">
               <span className={cn("grid size-[18px] place-items-center rounded-md border transition-colors", has.includes(h.key) ? "border-primary bg-primary text-primary-foreground" : "border-line-strong")}>
                 {has.includes(h.key) && <Check className="size-3" strokeWidth={3} />}
               </span>
               {h.label}
             </button>
           ))}
-          <button type="button" onClick={() => set({ verified: verified ? null : "1" })} className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left text-sm text-muted hover:text-foreground">
+          <button type="button" role="checkbox" aria-checked={!!verified} onClick={() => set({ verified: verified ? null : "1" })} className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left text-sm text-muted hover:text-foreground pointer-coarse:py-2.5">
             <span className={cn("grid size-[18px] place-items-center rounded-md border transition-colors", verified ? "border-primary bg-primary text-primary-foreground" : "border-line-strong")}>
               {verified && <Check className="size-3" strokeWidth={3} />}
             </span>
@@ -158,12 +159,13 @@ export function ActiveFilters({ labels }: { labels: { key: string; label: string
   return (
     <div className="flex flex-wrap items-center gap-2">
       {labels.map((l) => (
-        <button key={l.key + l.label} type="button" onClick={() => set(l.key === "location" ? { region: null, province: null, city: null } : l.key === "category" ? { cat: null, sub: null } : { [l.key]: null })} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface pl-3 pr-2 text-xs font-medium text-foreground transition-colors hover:border-danger/40 hover:text-danger-ink">
+        <button key={l.key + l.label} type="button" onClick={() => set(l.key === "location" ? { region: null, province: null, city: null } : l.key === "category" ? { cat: null, sub: null } : { [l.key]: null })} title="Remove this filter" className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface pl-3 pr-2 text-xs font-medium text-foreground transition-colors hover:border-danger/40 hover:text-danger-ink pointer-coarse:h-9 pointer-coarse:pl-3.5 pointer-coarse:pr-2.5">
           {l.label}
-          <X className="size-3.5 text-subtle" />
+          <X className="size-3.5 text-subtle" aria-hidden />
+          <span className="sr-only">(remove this filter)</span>
         </button>
       ))}
-      <button type="button" onClick={() => set({ cat: null, sub: null, region: null, province: null, city: null, has: null, verified: null, q: null })} className="text-xs font-medium text-muted hover:text-foreground">
+      <button type="button" onClick={() => set({ cat: null, sub: null, region: null, province: null, city: null, has: null, verified: null, q: null })} className="inline-flex h-7 items-center rounded-full px-2.5 text-xs font-medium text-muted hover:bg-surface-muted hover:text-foreground pointer-coarse:h-9">
         Clear all
       </button>
     </div>

@@ -36,7 +36,7 @@ export function locationError(err: { code: number }) {
 
 export function MapCanvas({
   className, bounds = PH_VIEW, center, zoom, onReady, interactive = true, geolocate = true, basemaps = false, fullscreen, hash = false,
-  onLocate, locateRef, scrollZoom = true, defaultBasemap = "default", children,
+  onLocate, locateRef, scrollZoom = true, defaultBasemap = "default", cooperative = true, children,
 }: {
   className?: string;
   bounds?: LngLatBoundsLike;
@@ -52,6 +52,11 @@ export function MapCanvas({
   locateRef?: RefObject<LocateHandle | null>;
   scrollZoom?: boolean;
   defaultBasemap?: BasemapId;
+  /**
+   * A map inside a page that scrolls: on touch screens one finger scrolls the page and two move the map (a hint
+   * says so), so a tall map can't trap the visitor. Off for the full-window map. Mice and trackpads are unaffected.
+   */
+  cooperative?: boolean;
   children?: React.ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -91,6 +96,7 @@ export function MapCanvas({
         ...(center ? { center, zoom: zoom ?? 14 } : { bounds, fitBoundsOptions: { padding: 24 } }),
         attributionControl: false,
         interactive,
+        cooperativeGestures: cooperative && interactive && window.matchMedia("(pointer: coarse)").matches,
         dragRotate: false,
         pitchWithRotate: false,
         hash,
@@ -125,8 +131,12 @@ export function MapCanvas({
       map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
     }
     let cleanup: (() => void) | undefined;
+    // The attribution starts folded to its "i" button. MapLibre unfolds it when the credits first arrive, which can be
+    // after "load", so it is folded again once the map is idle.
+    const foldAttribution = () => container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    map.once("idle", foldAttribution);
     map.once("load", () => {
-      container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+      foldAttribution();
       setLoaded(true);
       const r = readyRef.current?.(map);
       if (typeof r === "function") cleanup = r;
@@ -161,17 +171,18 @@ export function MapCanvas({
     <div className={cn("relative overflow-hidden bg-surface-sunken", className)}>
       <div ref={container} className="h-full w-full" role="region" aria-label="Map" />
       {basemaps && loaded && (
-        <div className="absolute bottom-8 right-2.5 z-10 flex flex-col items-end gap-2">
+        // Above the attribution button (larger on touch screens) and above a sheet laid over the map (--map-inset-bottom).
+        <div className="absolute bottom-[calc(2.5rem+var(--map-inset-bottom,0px))] right-2.5 z-10 flex flex-col items-end gap-2 pointer-coarse:bottom-[calc(3.25rem+var(--map-inset-bottom,0px))]">
           {pickerOpen && (
             <div className="animate-scale-in overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lg">
               {BASEMAPS.map((b) => (
-                <button key={b.id} type="button" onClick={() => { setBasemap(b.id); saveBasemap(b.id); setPickerOpen(false); }} className={cn("block w-full rounded-lg px-3 py-1.5 text-left text-[13px] transition-colors", basemap === b.id ? "bg-primary-soft font-medium text-primary-ink" : "hover:bg-surface-muted")}>
+                <button key={b.id} type="button" onClick={() => { setBasemap(b.id); saveBasemap(b.id); setPickerOpen(false); }} aria-pressed={basemap === b.id} className={cn("block w-full rounded-lg px-3 py-1.5 text-left text-[13px] transition-colors pointer-coarse:py-2.5", basemap === b.id ? "bg-primary-soft font-medium text-primary-ink" : "hover:bg-surface-muted")}>
                   {b.label}
                 </button>
               ))}
             </div>
           )}
-          <button type="button" onClick={() => setPickerOpen((o) => !o)} aria-label="Map type" className="grid size-9 place-items-center rounded-xl border border-line bg-surface text-muted shadow-md transition-colors hover:text-foreground">
+          <button type="button" onClick={() => setPickerOpen((o) => !o)} aria-label="Map type" aria-expanded={pickerOpen} className="grid size-9 place-items-center rounded-xl border border-line bg-surface text-muted shadow-md transition-colors hover:text-foreground pointer-coarse:size-10">
             <Layers className="size-4" />
           </button>
         </div>

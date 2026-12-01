@@ -67,7 +67,8 @@ export function SiteHeader() {
       {tone !== "hero" && <span aria-hidden className="header-glow" />}
       <div className="page flex h-16 items-center gap-6">
         <Brand tone={ink ? "ink" : "default"} size="lg" />
-        <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-1 md:flex">
+        {/* The full menu from 1024px: at tablet width (768px) the six links, the logo and the buttons don't fit one row. */}
+        <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-1 lg:flex">
           {NAV.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
@@ -86,7 +87,7 @@ export function SiteHeader() {
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5 md:ml-0">
+        <div className="ml-auto flex items-center gap-1.5 lg:ml-0 [&>*]:shrink-0">
           <ThemeToggle tone={ink ? "ink" : "default"} />
           {me ? (
             <Link
@@ -109,7 +110,7 @@ export function SiteHeader() {
               <LogIn className="size-4" /> Sign in
             </Link>
           )}
-          <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className={cn("inline-flex size-9 items-center justify-center rounded-full md:hidden", ink ? "text-white" : "text-muted")}>
+          <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className={cn("inline-flex size-10 items-center justify-center rounded-full lg:hidden", ink ? "text-white" : "text-muted")}>
             <Menu className="size-5" />
           </button>
         </div>

@@ -69,10 +69,11 @@ export default async function PlacePage({ params }: Params) {
       <div className="relative overflow-hidden border-b border-line">
         <div aria-hidden className="absolute inset-0 opacity-[0.07]" style={{ background: `radial-gradient(ellipse 60% 120% at 0% 0%, ${color}, transparent 70%)` }} />
         <div className="page relative py-10 sm:py-12">
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
-            <Link href="/directory" className="hover:text-foreground">Directory</Link>
-            {poi.category && <><span className="text-subtle">/</span><Link href={`/directory?cat=${poi.category.id}`} className="hover:text-foreground">{poi.category.name}</Link></>}
-            {poi.city && <><span className="text-subtle">/</span><Link href={`/areas/${poi.city.code}`} className="hover:text-foreground">{poi.city.name}</Link></>}
+          {/* The padding (cancelled by the negative margin) makes the links easier to tap without moving them. */}
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+            <Link href="/directory" className="-my-2 py-2 hover:text-foreground">Directory</Link>
+            {poi.category && <><span className="text-subtle">/</span><Link href={`/directory?cat=${poi.category.id}`} className="-my-2 py-2 hover:text-foreground">{poi.category.name}</Link></>}
+            {poi.city && <><span className="text-subtle">/</span><Link href={`/areas/${poi.city.code}`} className="-my-2 py-2 hover:text-foreground">{poi.city.name}</Link></>}
           </nav>
           <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex gap-4">
@@ -121,7 +122,7 @@ export default async function PlacePage({ params }: Params) {
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-subtle">{c.label}</p>
                   {c.value ? (
-                    c.href ? <a href={c.href} target={c.label === "Website" ? "_blank" : undefined} rel="noreferrer" className="link block truncate text-sm">{c.value}</a> : <p className="truncate text-sm">{c.value}</p>
+                    c.href ? <a href={c.href} target={c.label === "Website" ? "_blank" : undefined} rel="noreferrer" className="link -my-1.5 block truncate py-1.5 text-sm">{c.value}</a> : <p className="truncate text-sm">{c.value}</p>
                   ) : (
                     <p className="text-sm text-subtle">Not listed yet</p>
                   )}
@@ -197,9 +198,9 @@ export default async function PlacePage({ params }: Params) {
         <aside className="space-y-6">
           <div className="card overflow-hidden lg:sticky lg:top-24">
             <LazyPointMap points={[{ lat: poi.lat, lon: poi.lon, color }]} className="h-72" />
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5">
-              <Link href={`/map?place=${poi.id}#16/${poi.lat}/${poi.lon}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">Open in the map <ArrowUpRight className="size-4" /></Link>
-              <Link href={`/nearby?lat=${poi.lat.toFixed(5)}&lon=${poi.lon.toFixed(5)}`} className="text-sm text-muted hover:text-foreground">What&apos;s nearby</Link>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3.5">
+              <Link href={`/map?place=${poi.id}#16/${poi.lat}/${poi.lon}`} className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-medium text-primary">Open in the map <ArrowUpRight className="size-4" /></Link>
+              <Link href={`/nearby?lat=${poi.lat.toFixed(5)}&lon=${poi.lon.toFixed(5)}`} className="-my-2 py-2 text-sm text-muted hover:text-foreground">What&apos;s nearby</Link>
             </div>
             <div className="border-t border-line px-5 py-5">
               <h2 className="flex items-center gap-2 text-sm font-semibold"><Info className="size-4 text-subtle" /> About this record</h2>
@@ -211,7 +212,7 @@ export default async function PlacePage({ params }: Params) {
                 {poi.sourceUrl && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted">Original record</dt>
-                    <dd><a href={poi.sourceUrl} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1">{poi.sourceRef} <ExternalLink className="size-3" /></a></dd>
+                    <dd className="min-w-0"><a href={poi.sourceUrl} target="_blank" rel="noreferrer" className="link -my-2 inline-flex max-w-full items-center gap-1 break-all py-2">{poi.sourceRef} <ExternalLink className="size-3 shrink-0" /></a></dd>
                   </div>
                 )}
                 <div className="flex justify-between gap-4">

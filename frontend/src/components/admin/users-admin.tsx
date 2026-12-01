@@ -29,17 +29,18 @@ export function UsersAdmin({ users, categories, regions, meId }: { users: StaffU
   return (
     <div className="space-y-4">
       <div className="flex justify-end"><Button onClick={() => setEdit("new")}><UserPlus /> Add a staff member</Button></div>
-      <div className="card overflow-hidden">
+      {/* Phones: the person (with their role under the name) and the buttons; scope and last sign-in from 768/1024px. */}
+      <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-line text-left text-xs text-subtle"><th className="px-6 py-3 font-medium">Person</th><th className="px-3 py-3 font-medium">Role</th><th className="px-3 py-3 font-medium">Scope</th><th className="px-3 py-3 font-medium">Last sign-in</th><th className="px-6 py-3" /></tr></thead>
+          <thead><tr className="border-b border-line text-left text-xs text-subtle"><th className="px-4 py-3 font-medium sm:px-6">Person</th><th className="hidden px-3 py-3 font-medium sm:table-cell">Role</th><th className="hidden px-3 py-3 font-medium lg:table-cell">Scope</th><th className="hidden px-3 py-3 font-medium md:table-cell">Last sign-in</th><th className="px-2 py-3 sm:px-6"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id} className={cn("border-b border-line/60 last:border-0", u.status === "suspended" && "opacity-60")}>
-                <td className="px-6 py-3"><div className="flex items-center gap-3"><Avatar name={u.fullName} src={u.avatarThumbUrl} size={36} /><div className="min-w-0"><p className="font-medium">{u.fullName}{u.id === meId && <span className="ml-2 text-xs text-subtle">(you)</span>}</p><p className="flex items-center gap-1.5 truncate text-xs text-muted">{u.email}{u.googleEmail && <span title={`Signs in with Google (${u.googleEmail})`} className="inline-flex"><GoogleMark className="size-3" /></span>}</p></div></div></td>
-                <td className="px-3 py-3"><Badge tone={u.role === "admin" ? "primary" : "neutral"}>{ROLE_LABELS[u.role]}</Badge>{u.status === "suspended" && <Badge tone="danger" className="ml-1">Suspended</Badge>}</td>
-                <td className="px-3 py-3 text-xs text-muted">{u.categoryScope.length || u.regionScope.length ? `${u.categoryScope.length ? `${u.categoryScope.length} categor${u.categoryScope.length === 1 ? "y" : "ies"}` : "All categories"} · ${u.regionScope.length ? `${u.regionScope.length} region${u.regionScope.length === 1 ? "" : "s"}` : "all regions"}` : "Everything"}</td>
-                <td className="px-3 py-3 text-xs text-muted">{u.lastLoginAt ? formatRelative(u.lastLoginAt) : "Never"}</td>
-                <td className="px-6 py-3 text-right">
+                <td className="px-4 py-3 sm:px-6"><div className="flex items-center gap-3"><Avatar name={u.fullName} src={u.avatarThumbUrl} size={36} /><div className="min-w-0"><p className="font-medium">{u.fullName}{u.id === meId && <span className="ml-2 text-xs text-subtle">(you)</span>}</p><p className="flex items-center gap-1.5 truncate text-xs text-muted">{u.email}{u.googleEmail && <span title={`Signs in with Google (${u.googleEmail})`} className="inline-flex"><GoogleMark className="size-3" /></span>}</p><p className="mt-1 flex flex-wrap gap-1 sm:hidden"><Badge tone={u.role === "admin" ? "primary" : "neutral"}>{ROLE_LABELS[u.role]}</Badge>{u.status === "suspended" && <Badge tone="danger">Suspended</Badge>}</p></div></div></td>
+                <td className="hidden px-3 py-3 sm:table-cell"><Badge tone={u.role === "admin" ? "primary" : "neutral"}>{ROLE_LABELS[u.role]}</Badge>{u.status === "suspended" && <Badge tone="danger" className="ml-1">Suspended</Badge>}</td>
+                <td className="hidden px-3 py-3 text-xs text-muted lg:table-cell">{u.categoryScope.length || u.regionScope.length ? `${u.categoryScope.length ? `${u.categoryScope.length} categor${u.categoryScope.length === 1 ? "y" : "ies"}` : "All categories"} · ${u.regionScope.length ? `${u.regionScope.length} region${u.regionScope.length === 1 ? "" : "s"}` : "all regions"}` : "Everything"}</td>
+                <td className="hidden px-3 py-3 text-xs text-muted md:table-cell">{u.lastLoginAt ? formatRelative(u.lastLoginAt) : "Never"}</td>
+                <td className="whitespace-nowrap px-2 py-3 text-right sm:px-6">
                   <Button size="icon-sm" variant="ghost" onClick={() => setEdit(u)} aria-label={`Edit ${u.fullName}`}><Pencil /></Button>
                   <Button size="icon-sm" variant="ghost" onClick={() => reset(u)} aria-label={`Reset ${u.fullName}'s password`}><KeyRound /></Button>
                 </td>
@@ -99,13 +100,13 @@ function UserDialog({ user, categories, regions, onClose, onSaved }: { user: Sta
         <div>
           <p className="text-[13px] font-medium">Limit to categories <span className="font-normal text-subtle">(none selected = all)</span></p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {categories.map((c) => <button key={c.id} type="button" onClick={() => toggle("categoryScope", c.id)} className={cn("rounded-full border px-2.5 py-1 text-xs", f.categoryScope.includes(c.id) ? "border-primary bg-primary-soft text-primary-ink" : "border-line text-muted")}>{c.short}</button>)}
+            {categories.map((c) => <button key={c.id} type="button" onClick={() => toggle("categoryScope", c.id)} aria-pressed={f.categoryScope.includes(c.id)} className={cn("inline-flex min-h-7 items-center rounded-full border px-2.5 text-xs pointer-coarse:min-h-9 pointer-coarse:px-3", f.categoryScope.includes(c.id) ? "border-primary bg-primary-soft text-primary-ink" : "border-line text-muted")}>{c.short}</button>)}
           </div>
         </div>
         <div>
           <p className="text-[13px] font-medium">Limit to regions <span className="font-normal text-subtle">(none selected = all)</span></p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {regions.map((r) => <button key={r.code} type="button" onClick={() => toggle("regionScope", r.code)} className={cn("rounded-full border px-2.5 py-1 text-xs", f.regionScope.includes(r.code) ? "border-primary bg-primary-soft text-primary-ink" : "border-line text-muted")}>{r.name}</button>)}
+            {regions.map((r) => <button key={r.code} type="button" onClick={() => toggle("regionScope", r.code)} aria-pressed={f.regionScope.includes(r.code)} className={cn("inline-flex min-h-7 items-center rounded-full border px-2.5 text-xs pointer-coarse:min-h-9 pointer-coarse:px-3", f.regionScope.includes(r.code) ? "border-primary bg-primary-soft text-primary-ink" : "border-line text-muted")}>{r.name}</button>)}
           </div>
         </div>
         {user?.googleEmail && <GoogleLink user={user} />}

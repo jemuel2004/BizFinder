@@ -25,7 +25,7 @@ export const COVERAGE_STYLE: Record<CoverageLevel, { label: string; cls: string 
 
 export function CoveragePill({ level }: { level: CoverageLevel }) {
   const s = COVERAGE_STYLE[level];
-  return <span className={cn("inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium", s.cls)}>{s.label}</span>;
+  return <span className={cn("inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full px-2 text-[11px] font-medium", s.cls)}>{s.label}</span>;
 }
 
 const display = (name: string) => name.replace(/^NCR /, "Metro Manila – ");
@@ -75,12 +75,12 @@ export function InsightsExplorer({ categories }: { categories: Category[] }) {
       <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-sm font-semibold">Density of mapped places</h2>
-          <p className="text-xs text-muted">Records per 100 km². Click an area to light it up and see its figures.</p>
+          <p className="text-xs text-muted">Records per 100 km². <span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> an area to light it up and see its figures.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented<Level> size="sm" value={level} onChange={changeLevel} options={[{ value: "region", label: "Regions" }, { value: "province", label: "Provinces" }, { value: "city", label: "Cities & towns" }]} />
-          <div className="w-48">
-            <Select aria-label="Category" value={cat ?? ""} onChange={(e) => setCat(Number(e.target.value) || null)} className="h-8 text-[13px]">
+          <div className="w-full sm:w-48">
+            <Select aria-label="Category" value={cat ?? ""} onChange={(e) => setCat(Number(e.target.value) || null)} className="h-8 text-[13px] pointer-coarse:h-10">
               <option value="">All categories</option>
               {categories.filter((c) => c.count > 0).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
@@ -96,7 +96,8 @@ export function InsightsExplorer({ categories }: { categories: Category[] }) {
             densities={(items ?? []).map((i) => i.density ?? 0)}
             selected={selected}
             onSelect={(code) => choose(code)}
-            className="h-[460px] [&>div:first-child]:h-[420px] [&>div:first-child]:rounded-xl"
+            // Only the map has a fixed height; the legend below it takes the room it needs (it wraps on phones).
+            className="[&>div:first-child]:h-[320px] [&>div:first-child]:rounded-xl sm:[&>div:first-child]:h-[420px]"
           />
         </div>
         <div className="min-h-[300px] border-t border-line p-4 lg:border-l lg:border-t-0">
@@ -111,7 +112,7 @@ export function InsightsExplorer({ categories }: { categories: Category[] }) {
                       <p className="text-xs text-muted">{detail ? detail.parents.map((p) => display(p.name)).reverse().join(", ") : stat?.parentName}</p>
                     )}
                   </div>
-                  <button type="button" onClick={() => choose(null)} aria-label="Clear selection" className="-mr-1 rounded-lg p-1.5 text-subtle hover:bg-surface-muted hover:text-foreground">
+                  <button type="button" onClick={() => choose(null)} aria-label="Clear selection" className="-mr-1 grid size-9 shrink-0 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground pointer-coarse:size-10">
                     <X className="size-4" />
                   </button>
                 </div>

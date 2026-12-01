@@ -42,7 +42,7 @@ export function TaxonomyAdmin({ categories, rules, canEdit }: { categories: Cat[
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">{categories.length} categories · {categories.reduce((s, c) => s + c.subcategories.length, 0)} subcategories · {rules.length} rules</p>
         {canEdit && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => act(() => send("/api/admin/taxonomy/reclassify", "POST"), { success: "Reclassifying in the background" })}><RefreshCw /> Reclassify imported records</Button>
             <Button onClick={() => setCatDialog("new")}><Plus /> Add category</Button>
           </div>
@@ -88,7 +88,7 @@ export function TaxonomyAdmin({ categories, rules, canEdit }: { categories: Cat[
                 {catRules.map((r) => (
                   <span key={r.id} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-muted px-2.5 py-1 font-mono text-xs">
                     {r.tagKey}={r.tagValue} <span className="font-sans text-subtle">→ {cat.subcategories.find((s) => s.id === r.subcategoryId)?.name}</span>
-                    {canEdit && <button type="button" aria-label="Delete rule" onClick={() => act(() => send(`/api/admin/rules/${r.id}`, "DELETE")).then(refresh)} className="text-subtle hover:text-danger-ink"><Trash2 className="size-3" /></button>}
+                    {canEdit && <button type="button" aria-label="Delete rule" onClick={() => act(() => send(`/api/admin/rules/${r.id}`, "DELETE")).then(refresh)} className="-my-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-full text-subtle hover:bg-danger-soft hover:text-danger-ink pointer-coarse:size-9"><Trash2 className="size-3.5" /></button>}
                   </span>
                 ))}
               </div>
@@ -124,15 +124,15 @@ function SubRow({ s, canEdit, onSave }: { s: Cat["subcategories"][number]; canEd
   const dirty = name !== s.name || syn !== s.synonyms.join(", ");
   return (
     <tr className="border-b border-line/60 last:border-0">
-      <td className="py-2 pr-2">{canEdit ? <Input value={name} onChange={(e) => setName(e.target.value)} className="h-8 text-[13px]" /> : name}</td>
+      <td className="py-2 pr-2">{canEdit ? <Input value={name} onChange={(e) => setName(e.target.value)} aria-label="Subcategory name" className="h-8 text-[13px] pointer-coarse:h-10" /> : name}</td>
       <td className="px-2 py-2">
         <div className="flex gap-1.5">
-          {canEdit ? <Input value={syn} onChange={(e) => setSyn(e.target.value)} className="h-8 text-xs" placeholder="comma, separated" /> : <span className="text-xs text-muted">{syn}</span>}
+          {canEdit ? <Input value={syn} onChange={(e) => setSyn(e.target.value)} aria-label={`Other names for ${s.name}`} className="h-8 text-xs pointer-coarse:h-10" placeholder="comma, separated" /> : <span className="text-xs text-muted">{syn}</span>}
           {dirty && <Button size="icon-sm" onClick={() => onSave(s, { name, synonyms: syn.split(",").map((x) => x.trim()).filter(Boolean) })} aria-label="Save"><Save /></Button>}
         </div>
       </td>
       <td className="num px-2 py-2 text-right text-muted">{formatNumber(s.count)}</td>
-      <td className="py-2 text-right"><input type="checkbox" checked={s.isActive} disabled={!canEdit} onChange={(e) => onSave(s, { isActive: e.target.checked })} className="accent-[var(--primary)]" aria-label={`Show ${s.name}`} /></td>
+      <td className="p-0 text-right"><label className="flex min-h-10 cursor-pointer items-center justify-end pl-3"><input type="checkbox" checked={s.isActive} disabled={!canEdit} onChange={(e) => onSave(s, { isActive: e.target.checked })} className="accent-[var(--primary)]" aria-label={`Show ${s.name}`} /></label></td>
     </tr>
   );
 }

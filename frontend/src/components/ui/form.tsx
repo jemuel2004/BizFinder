@@ -2,6 +2,7 @@ import { forwardRef, useId } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// On touch screens the text is 16px whatever the size class says (globals.css), so iOS does not zoom in on focus.
 const control =
   "w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-foreground shadow-xs outline-none transition-[border-color,box-shadow] placeholder:text-subtle hover:border-line-strong focus:border-primary focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_14%,transparent)] disabled:opacity-60 aria-[invalid=true]:border-danger";
 
@@ -45,7 +46,7 @@ export function Field({ label, hint, error, children, className }: { label: Reac
 
 export function Checkbox({ label, className, ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { label?: React.ReactNode }) {
   return (
-    <label className={cn("inline-flex cursor-pointer items-center gap-2.5 text-sm", className)}>
+    <label className={cn("inline-flex min-h-6 cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-10", className)}>
       <input type="checkbox" className="size-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--primary)]" {...rest} />
       {label && <span>{label}</span>}
     </label>

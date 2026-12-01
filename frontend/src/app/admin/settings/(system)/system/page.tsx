@@ -54,21 +54,24 @@ export default async function SystemPage() {
         </div>
       </div>
       <div className="card overflow-hidden">
-        <h3 className="border-b border-line px-6 py-4 text-sm font-semibold">Recent jobs</h3>
+        <h3 className="border-b border-line px-4 py-4 text-sm font-semibold sm:px-6">Recent jobs</h3>
+        {/* Phones: the job type (with when it was queued under it) and its status; the rest from 640/768px. */}
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-line text-left text-xs text-subtle"><th className="px-6 py-3 font-medium">#</th><th className="px-3 py-3 font-medium">Type</th><th className="px-3 py-3 font-medium">Status</th><th className="px-3 py-3 font-medium">Message</th><th className="px-6 py-3 text-right font-medium">Queued</th></tr></thead>
+          <thead><tr className="border-b border-line text-left text-xs text-subtle"><th className="hidden px-6 py-3 font-medium sm:table-cell">#</th><th className="px-4 py-3 font-medium sm:px-3">Type</th><th className="px-3 py-3 font-medium">Status</th><th className="hidden px-3 py-3 font-medium md:table-cell">Message</th><th className="hidden px-6 py-3 text-right font-medium sm:table-cell">Queued</th></tr></thead>
           <tbody>
             {s.jobs.map((j) => (
               <tr key={j.id} className="border-b border-line/60 last:border-0">
-                <td className="num px-6 py-2.5 text-subtle">{j.id}</td>
-                <td className="px-3 py-2.5 font-mono text-xs">{j.type}</td>
+                <td className="num hidden px-6 py-2.5 text-subtle sm:table-cell">{j.id}</td>
+                <td className="px-4 py-2.5 sm:px-3"><span className="break-all font-mono text-xs">{j.type}</span><span className="block text-xs text-muted sm:hidden">{formatDateTime(j.createdAt)}</span></td>
                 <td className="px-3 py-2.5"><ImportStatus status={j.status === "running" ? "processing" : j.status} /></td>
-                <td className="max-w-[320px] truncate px-3 py-2.5 text-xs text-muted">{j.message ?? (j.status === "running" ? `${Math.round(j.progress * 100)}%` : "")}</td>
-                <td className="px-6 py-2.5 text-right text-xs text-muted">{formatDateTime(j.createdAt)}</td>
+                <td className="hidden max-w-[320px] truncate px-3 py-2.5 text-xs text-muted md:table-cell">{j.message ?? (j.status === "running" ? `${Math.round(j.progress * 100)}%` : "")}</td>
+                <td className="hidden px-6 py-2.5 text-right text-xs text-muted sm:table-cell">{formatDateTime(j.createdAt)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

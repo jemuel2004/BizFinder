@@ -29,6 +29,7 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
   const [selected, setSelected] = useState<PoiSummary | null>(null);
   const { items: suggestions } = useSuggest(q);
   const locateRef = useRef<LocateHandle | null>(null);
+  const mapCard = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     if (!center) return;
@@ -96,16 +97,16 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-subtle">Starting point</p>
             <div className="relative mt-2">
-              <div className="flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-primary">
-                <Search className="size-4 text-subtle" />
-                <input value={q} onChange={(e) => { setQ(e.target.value); setShowSuggest(true); }} onBlur={() => setTimeout(() => setShowSuggest(false), 150)} placeholder="Search a place or town…" className="min-w-0 flex-1 bg-transparent text-sm outline-none" aria-label="Starting point" />
-                {q && <button type="button" onClick={() => setQ("")} aria-label="Clear" className="text-subtle hover:text-foreground"><X className="size-4" /></button>}
+              <div className="flex h-11 items-center gap-1 rounded-xl border border-line bg-surface pl-3 pr-1 focus-within:border-primary">
+                <Search className="size-4 shrink-0 text-subtle" />
+                <input type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={q} onChange={(e) => { setQ(e.target.value); setShowSuggest(true); }} onBlur={() => setTimeout(() => setShowSuggest(false), 150)} placeholder="Search a place or town…" className="h-full min-w-0 flex-1 bg-transparent pl-1 text-sm outline-none [&::-webkit-search-cancel-button]:hidden" aria-label="Starting point" />
+                {q && <button type="button" onClick={() => setQ("")} aria-label="Clear" className="grid size-9 shrink-0 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground"><X className="size-4" /></button>}
               </div>
               {showSuggest && suggestions.length > 0 && (
                 <ul className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lg">
                   {suggestions.filter((s) => s.kind !== "subcategory").map((s, i) => (
                     <li key={i}>
-                      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void chooseSuggestion(suggestions.indexOf(s))} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-muted">
+                      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void chooseSuggestion(suggestions.indexOf(s))} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-muted pointer-coarse:min-h-11">
                         <MapPinned className="size-4 text-subtle" /> <span className="truncate">{s.name}</span> <span className="truncate text-xs text-subtle">{s.detail}</span>
                       </button>
                     </li>
@@ -117,7 +118,17 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
               <Button variant="soft" size="md" onClick={() => locateRef.current?.locate()}>
                 <LocateFixed /> My location
               </Button>
-              <Button variant={pickMode ? "primary" : "secondary"} size="md" onClick={() => setPickMode((m) => !m)} aria-pressed={pickMode}>
+              <Button
+                variant={pickMode ? "primary" : "secondary"}
+                size="md"
+                onClick={() => {
+                  setPickMode((m) => !m);
+                  // On a phone the map is further down the page: bring it into view to tap the starting point.
+                  const map = mapCard.current?.getBoundingClientRect();
+                  if (!pickMode && map && (map.top > window.innerHeight - 120 || map.bottom < 120)) mapCard.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                aria-pressed={pickMode}
+              >
                 <Crosshair /> {pickMode ? "Picking…" : "Pick on map"}
               </Button>
             </div>
@@ -127,7 +138,7 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
               <label htmlFor="radius" className="text-xs font-semibold uppercase tracking-wider text-subtle">Search radius</label>
               <span className="num text-sm font-semibold text-primary">{radiusLabel(km)}</span>
             </div>
-            <input id="radius" type="range" min={0.5} max={maxKm} step={0.5} value={km} onChange={(e) => setKm(Number(e.target.value))} className="mt-2 w-full accent-[var(--primary)]" />
+            <input id="radius" type="range" min={0.5} max={maxKm} step={0.5} value={km} onChange={(e) => setKm(Number(e.target.value))} className="mt-1 h-7 w-full cursor-pointer accent-[var(--primary)] pointer-coarse:h-10" />
           </div>
         </div>
 
@@ -137,7 +148,7 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
             const on = cats.includes(c.id);
             const n = countFor(c.id);
             return (
-              <button key={c.id} type="button" aria-pressed={on} onClick={() => setCats((x) => (x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id]))} disabled={!!data && n === 0 && !on} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all disabled:opacity-40", on ? "border-transparent text-white" : "border-line bg-surface text-muted hover:text-foreground")} style={on ? { background: c.color } : undefined}>
+              <button key={c.id} type="button" aria-pressed={on} onClick={() => setCats((x) => (x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id]))} disabled={!!data && n === 0 && !on} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all disabled:opacity-40 pointer-coarse:h-9 pointer-coarse:px-3", on ? "border-transparent text-white" : "border-line bg-surface text-muted hover:text-foreground")} style={on ? { background: c.color } : undefined}>
                 {!on && <span className="size-2 rounded-full" style={{ background: c.color }} />}
                 {c.short}
                 {data && <span className={cn("num", on ? "text-white/80" : "text-subtle")}>{formatNumber(n)}</span>}
@@ -184,7 +195,7 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
         )}
       </div>
 
-      <div className="card relative h-[64dvh] overflow-hidden lg:sticky lg:top-24 lg:h-[calc(100dvh-8rem)]">
+      <div ref={mapCard} className="card relative h-[64dvh] overflow-hidden short:h-[85dvh] lg:sticky lg:top-24 lg:h-[calc(100dvh-8rem)]">
         <LazyNearbyMap
           className="h-full w-full"
           center={center}
@@ -198,9 +209,10 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
         >
           <AnimatePresence>
             {pickMode && (
-              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="glass absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-[13px] shadow-lg">
-                <Crosshair className="size-4 text-primary" /> Click the map to set the starting point
-                <button type="button" onClick={() => setPickMode(false)} className="rounded-full px-2.5 py-1 text-xs font-medium text-muted hover:bg-surface-muted hover:text-foreground">Cancel</button>
+              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} role="status" className="glass absolute left-3 right-[3.75rem] top-3 z-10 flex items-center gap-2 rounded-2xl py-1.5 pl-3 pr-1.5 text-[13px] shadow-lg sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:rounded-full sm:pl-4">
+                <Crosshair className="size-4 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 sm:whitespace-nowrap"><span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> the map to set the starting point</span>
+                <button type="button" onClick={() => setPickMode(false)} className="min-h-8 shrink-0 rounded-full px-3 text-xs font-medium text-muted hover:bg-surface-muted hover:text-foreground pointer-coarse:min-h-9">Cancel</button>
               </motion.div>
             )}
           </AnimatePresence>
@@ -209,8 +221,10 @@ export function NearbyExplorer({ categories, initial, defaultKm, maxKm }: { cate
               <PlacePreview
                 key={selected.id}
                 place={selected}
+                compact
                 onClose={() => setSelected(null)}
-                className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-1.5rem))]"
+                // Never taller than the map: on a small or sideways phone the card scrolls inside it.
+                className="absolute bottom-3 left-3 z-10 max-h-[calc(100%-1.5rem)] w-[min(360px,calc(100%-1.5rem))] overflow-y-auto overscroll-contain"
               />
             )}
           </AnimatePresence>

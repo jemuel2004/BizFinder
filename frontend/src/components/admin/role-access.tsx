@@ -28,7 +28,9 @@ export function RoleAccessTable({ counts }: { counts: Partial<Record<Role, numbe
           </div>
         ))}
       </div>
-      <div className="overflow-x-auto">
+      {/* relative: the screen-reader "Yes"/"No" labels (absolutely positioned) stay inside the scroller instead of
+          widening the whole page on phones. */}
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
           <caption className="sr-only">Permissions by role</caption>
           <thead>

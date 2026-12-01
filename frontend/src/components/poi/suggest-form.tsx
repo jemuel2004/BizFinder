@@ -81,9 +81,9 @@ export function SuggestForm({ categories, requireEmail }: { categories: Category
         <div className="card overflow-hidden">
           <div className="border-b border-line px-5 py-3.5">
             <p className="text-sm font-semibold">Where is it?</p>
-            <p className="text-xs text-muted">Click the map to drop a pin, then drag it to the exact spot.</p>
+            <p className="text-xs text-muted"><span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> the map to drop a pin, then drag it to the exact spot.</p>
           </div>
-          <LazyLocationPicker value={loc} onChange={setLoc} className="h-[420px]" />
+          <LazyLocationPicker value={loc} onChange={setLoc} className="h-[340px] sm:h-[420px]" />
           <p className="num px-5 py-3 font-mono text-xs text-muted">{loc ? `${loc.lat.toFixed(6)}, ${loc.lon.toFixed(6)}` : "No pin yet"}</p>
         </div>
         {error && <p className="rounded-xl bg-danger-soft px-4 py-2.5 text-sm text-danger-ink">{error}</p>}

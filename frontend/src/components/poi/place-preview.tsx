@@ -76,7 +76,7 @@ export function PlacePreview({ place, id, onClose, className, distanceM, compact
           <Skeleton className={cn("w-full rounded-none", compact ? "aspect-[21/9]" : "aspect-[16/9]")} />
         )}
         {onClose && (
-          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition-colors hover:bg-black/65">
+          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition-colors hover:bg-black/65 pointer-coarse:size-10">
             <X className="size-4" />
           </button>
         )}
@@ -109,29 +109,32 @@ export function PlacePreview({ place, id, onClose, className, distanceM, compact
             )}
             <OpenNowClient hours={p.openingHours} className="mt-2" />
             {(tel || site) && (
-              <div className="mt-3 space-y-1.5 border-t border-line pt-3 text-[13px]">
+              <div className="mt-2 border-t border-line pt-2 text-[13px]">
                 {tel && (
-                  <a href={tel} className="flex items-center gap-2 text-foreground hover:text-primary">
-                    <Phone className="size-3.5 text-subtle" /> {p.phone}
+                  <a href={tel} className="flex min-h-8 items-center gap-2 text-foreground hover:text-primary pointer-coarse:min-h-10">
+                    <Phone className="size-3.5 shrink-0 text-subtle" /> {p.phone}
                   </a>
                 )}
                 {site && (
-                  <a href={site} target="_blank" rel="noreferrer nofollow" className="flex items-center gap-2 text-foreground hover:text-primary">
+                  <a href={site} target="_blank" rel="noreferrer nofollow" className="flex min-h-8 min-w-0 items-center gap-2 text-foreground hover:text-primary pointer-coarse:min-h-10">
                     <Globe className="size-3.5 text-subtle" /> <span className="truncate">{site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>
                   </a>
                 )}
               </div>
             )}
-            <div className="mt-4 flex gap-2">
+            {/* On a narrow card Directions takes the first row, and View details stays together with Share. */}
+            <div className="mt-4 flex flex-wrap gap-2">
               <a href={directionsUrl(p)} target="_blank" rel="noreferrer" className={buttonClass("primary", "md", "flex-1")}>
                 <Navigation className="size-4" /> Directions
               </a>
-              <Link href={placePath(p)} className={buttonClass("secondary", "md", "flex-1")}>
-                View details <ArrowUpRight className="size-4" />
-              </Link>
-              <button type="button" onClick={() => void share(p)} aria-label="Share" title="Share" className={buttonClass("secondary", "icon")}>
-                <Share2 className="size-4" />
-              </button>
+              <div className="flex flex-1 gap-2">
+                <Link href={placePath(p)} className={buttonClass("secondary", "md", "flex-1")}>
+                  View details <ArrowUpRight className="size-4" />
+                </Link>
+                <button type="button" onClick={() => void share(p)} aria-label="Share" title="Share" className={buttonClass("secondary", "icon")}>
+                  <Share2 className="size-4" />
+                </button>
+              </div>
             </div>
           </>
         )}

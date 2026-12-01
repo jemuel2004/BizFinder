@@ -28,7 +28,7 @@ export default async function AdminPlacePage({ params }: { params: Promise<{ id:
   const p = d.poi;
   return (
     <div className="space-y-6">
-      <Link href="/admin/places" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground"><ArrowLeft className="size-4" /> Places</Link>
+      <Link href="/admin/places" className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm text-muted hover:text-foreground"><ArrowLeft className="size-4" /> Places</Link>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex flex-wrap gap-2">
@@ -38,7 +38,7 @@ export default async function AdminPlacePage({ params }: { params: Promise<{ id:
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">{p.name}</h1>
           <p className="mt-1 text-sm text-muted">#{p.id} · {p.source?.name ?? "Staff"}{p.sourceRef ? ` · ${p.sourceRef}` : ""} · completeness {p.completeness}%</p>
         </div>
-        <Link href={placePath(p)} target="_blank" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">View public page <ExternalLink className="size-3.5" /></Link>
+        <Link href={placePath(p)} target="_blank" className="-my-2 inline-flex items-center gap-1.5 self-start py-2 text-sm font-medium text-primary sm:self-auto">View public page <ExternalLink className="size-3.5" /></Link>
       </div>
       {p.status === "merged" && p.mergedInto && <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning-ink">This record was merged into <Link className="underline" href={`/admin/places/${p.mergedInto}`}>#{p.mergedInto}</Link>. It is kept to preserve its source reference.</p>}
 

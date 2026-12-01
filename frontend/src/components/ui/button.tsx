@@ -15,12 +15,13 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-white shadow-sm hover:brightness-110",
   ink: "bg-white text-ink shadow-sm hover:bg-white/90",
 };
+// Small buttons grow to 40px on touch screens, so a finger can hit them.
 const sizes: Record<Size, string> = {
-  sm: "h-8 gap-1.5 rounded-lg px-3 text-[13px]",
+  sm: "h-8 gap-1.5 rounded-lg px-3 text-[13px] pointer-coarse:h-10",
   md: "h-10 gap-2 rounded-xl px-4 text-sm",
   lg: "h-12 gap-2 rounded-xl px-6 text-[15px]",
   icon: "size-10 rounded-xl",
-  "icon-sm": "size-8 rounded-lg",
+  "icon-sm": "size-8 rounded-lg pointer-coarse:size-10",
 };
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {

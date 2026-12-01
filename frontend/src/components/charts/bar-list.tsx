@@ -56,7 +56,8 @@ export function BarList({ items, max, className, format = "number", share, limit
           onFocus: () => setHover(item.key),
           onBlur: () => setHover(null),
           title: `${item.label}: ${valueFormat(item.value)}`,
-          className: "block rounded-lg outline-offset-4",
+          // The padding (cancelled by the negative margin) gives each row a taller tap area without moving it.
+          className: "-my-1 block rounded-lg py-1 outline-offset-2",
         };
         return <li key={item.key}>{item.href ? <Link href={item.href} {...common}>{row}</Link> : <div tabIndex={0} {...common}>{row}</div>}</li>;
       })}

@@ -57,7 +57,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div aria-hidden className="hero-grid absolute inset-0" />
         <div className="relative z-10 flex items-center justify-between px-10 pt-9">
           <Brand tone="ink" size="lg" />
-          <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted transition-colors hover:text-white">
+          <Link href="/" className="-my-2 inline-flex items-center gap-1.5 py-2 text-[13px] text-ink-muted transition-colors hover:text-white">
             <ArrowLeft className="size-4" /> Back to the site
           </Link>
         </div>
@@ -83,7 +83,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_80%_70%_at_50%_90%,rgba(59,102,245,0.35),transparent_70%)]" />
           <div className="relative flex items-center justify-between">
             <Brand tone="ink" />
-            <Link href="/" className="text-[13px] text-ink-muted hover:text-white">Back to the site</Link>
+            <Link href="/" className="-my-2 py-2 text-[13px] text-ink-muted hover:text-white">Back to the site</Link>
           </div>
           <div className="relative mx-auto -mb-24 mt-2 w-64">
             <LoginGlobe />

@@ -78,7 +78,7 @@ export function LoginForm({ next, compact, demo }: { next: string; compact?: boo
                   onKeyUp={trackCaps}
                   aria-describedby={caps ? `${id}-caps` : describedBy}
                 />
-                <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-subtle hover:text-foreground">
+                <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground">
                   {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
@@ -107,7 +107,7 @@ export function LoginForm({ next, compact, demo }: { next: string; compact?: boo
                   type="button"
                   disabled={busy}
                   onClick={() => signInAs(d.email)}
-                  className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-surface-muted disabled:opacity-60"
+                  className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-surface-muted disabled:opacity-60 pointer-coarse:py-2.5"
                 >
                   <span className="text-subtle">{d.role}</span>
                   <span className="flex items-center gap-1.5">

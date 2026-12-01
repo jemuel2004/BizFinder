@@ -53,30 +53,31 @@ export function PlacesAdmin({ data, categories, sources, access }: { data: Paged
 
   return (
     <div className="space-y-4">
-      <div className="card flex flex-col gap-3 p-3 lg:flex-row lg:items-center">
-        <form onSubmit={(e) => { e.preventDefault(); set("q", q.trim() || null); }} className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line px-3 focus-within:border-primary">
-          <Search className="size-4 text-subtle" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, street or area…" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+      {/* The search above the filters (one row of five from 1024px); side by side only on wide screens (1536px). */}
+      <div className="card flex flex-col gap-3 p-3 2xl:flex-row 2xl:items-center">
+        <form role="search" onSubmit={(e) => { e.preventDefault(); set("q", q.trim() || null); }} className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-line px-3 focus-within:border-primary 2xl:flex-1">
+          <Search className="size-4 shrink-0 text-subtle" />
+          <input type="search" enterKeyHint="search" aria-label="Search places" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, street or area…" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
         </form>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex">
-          <Select aria-label="Category" value={params.get("cat") ?? ""} onChange={(e) => set("cat", e.target.value || null)} className="h-10 lg:w-44">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 2xl:flex [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+          <Select aria-label="Category" value={params.get("cat") ?? ""} onChange={(e) => set("cat", e.target.value || null)} className="h-10 2xl:w-44">
             <option value="">All categories</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-          <Select aria-label="Status" value={params.get("status") ?? ""} onChange={(e) => set("status", e.target.value || null)} className="h-10 lg:w-36">
+          <Select aria-label="Status" value={params.get("status") ?? ""} onChange={(e) => set("status", e.target.value || null)} className="h-10 2xl:w-36">
             <option value="">Any status</option>
             {Object.entries(POI_STATUS_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
-          <Select aria-label="Verification" value={params.get("verification") ?? ""} onChange={(e) => set("verification", e.target.value || null)} className="h-10 lg:w-44">
+          <Select aria-label="Verification" value={params.get("verification") ?? ""} onChange={(e) => set("verification", e.target.value || null)} className="h-10 2xl:w-44">
             <option value="">Any verification</option>
             {Object.entries(VERIFICATION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
-          <Select aria-label="Issue" value={params.get("issue") ?? (params.get("incomplete") ? "_incomplete" : "")} onChange={(e) => { const v = e.target.value; setMany(v === "_incomplete" ? { issue: null, incomplete: "1" } : { issue: v || null, incomplete: null }); }} className="h-10 lg:w-48">
+          <Select aria-label="Issue" value={params.get("issue") ?? (params.get("incomplete") ? "_incomplete" : "")} onChange={(e) => { const v = e.target.value; setMany(v === "_incomplete" ? { issue: null, incomplete: "1" } : { issue: v || null, incomplete: null }); }} className="h-10 2xl:w-48">
             <option value="">Any quality</option>
             <option value="_incomplete">Incomplete</option>
             {Object.entries(ISSUES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
-          <Select aria-label="Source" value={params.get("source") ?? ""} onChange={(e) => set("source", e.target.value || null)} className="h-10 lg:w-44">
+          <Select aria-label="Source" value={params.get("source") ?? ""} onChange={(e) => set("source", e.target.value || null)} className="h-10 2xl:w-44">
             <option value="">All sources</option>
             {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
@@ -90,34 +91,37 @@ export function PlacesAdmin({ data, categories, sources, access }: { data: Paged
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className={cn("w-full min-w-[880px] text-sm transition-opacity", pending && "opacity-60")}>
+          {/* Phones show the place and its verification (the area goes under the name); the other columns from 640/768px.
+              Each checkbox sits in a label that fills its cell, so the whole cell can be tapped. */}
+          <table className={cn("w-full text-sm transition-opacity md:min-w-[880px]", pending && "opacity-60")}>
             <thead>
               <tr className="border-b border-line text-left text-xs text-subtle">
-                {canSelect && <th className="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={() => setSel(allOnPage ? [] : data.items.map((p) => p.id))} className="accent-[var(--primary)]" /></th>}
+                {canSelect && <th className="w-10 p-0"><label className="flex min-h-11 cursor-pointer items-center px-4"><input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={() => setSel(allOnPage ? [] : data.items.map((p) => p.id))} className="accent-[var(--primary)]" /></label></th>}
                 <th className={cn("py-3 font-medium", canSelect ? "px-2" : "px-4")}>Place</th>
-                <th className="px-3 py-3 font-medium">Area</th>
+                <th className="hidden px-3 py-3 font-medium md:table-cell">Area</th>
                 <th className="px-3 py-3 font-medium">Verification</th>
-                <th className="px-3 py-3 text-right font-medium">Complete</th>
-                <th className="px-4 py-3 text-right font-medium">Updated</th>
+                <th className="hidden px-3 py-3 text-right font-medium sm:table-cell">Complete</th>
+                <th className="hidden px-4 py-3 text-right font-medium md:table-cell">Updated</th>
               </tr>
             </thead>
             <tbody>
               {data.items.map((p) => (
                 <tr key={p.id} className={cn("border-b border-line/60 last:border-0 hover:bg-surface-muted/60", sel.includes(p.id) && "bg-primary-soft/50")}>
-                  {canSelect && <td className="px-4 py-2.5"><input type="checkbox" aria-label={`Select ${p.name}`} checked={sel.includes(p.id)} onChange={() => setSel((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))} className="accent-[var(--primary)]" /></td>}
+                  {canSelect && <td className="p-0"><label className="flex min-h-14 cursor-pointer items-center px-4"><input type="checkbox" aria-label={`Select ${p.name}`} checked={sel.includes(p.id)} onChange={() => setSel((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))} className="accent-[var(--primary)]" /></label></td>}
                   <td className={cn("py-2.5", canSelect ? "px-2" : "px-4")}>
                     <Link href={`/admin/places/${p.id}`} className="flex items-center gap-3">
                       <CategoryIcon category={p.category} size="sm" />
                       <span className="min-w-0">
                         <span className="block max-w-[320px] truncate font-medium hover:text-primary">{p.name}</span>
                         <span className="block text-xs text-subtle">{p.subcategory?.name}</span>
+                        <span className="block truncate text-xs text-muted md:hidden">{p.area || "—"}</span>
                       </span>
                     </Link>
                   </td>
-                  <td className="max-w-[220px] truncate px-3 py-2.5 text-muted">{p.area || "—"}</td>
+                  <td className="hidden max-w-[220px] truncate px-3 py-2.5 text-muted md:table-cell">{p.area || "—"}</td>
                   <td className="px-3 py-2.5"><Badge tone={p.verification === "verified" ? "success" : p.verification === "unverified" ? "neutral" : "warning"}>{p.verification.replace("_", " ")}</Badge></td>
-                  <td className="num px-3 py-2.5 text-right">{p.completeness}%</td>
-                  <td className="px-4 py-2.5 text-right text-xs text-muted">{formatRelative(p.updatedAt)}</td>
+                  <td className="num hidden px-3 py-2.5 text-right sm:table-cell">{p.completeness}%</td>
+                  <td className="hidden px-4 py-2.5 text-right text-xs text-muted md:table-cell">{formatRelative(p.updatedAt)}</td>
                 </tr>
               ))}
               {!data.items.length && <tr><td colSpan={canSelect ? 6 : 5} className="px-6 py-12 text-center text-muted">No records match these filters.</td></tr>}
@@ -129,7 +133,7 @@ export function PlacesAdmin({ data, categories, sources, access }: { data: Paged
 
       <AnimatePresence>
         {sel.length > 0 && (
-          <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }} className="fixed inset-x-0 bottom-5 z-40 mx-auto flex w-[min(96vw,980px)] flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-lg">
+          <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }} className="fixed inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-[min(96vw,980px)] flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-lg">
             <span className="px-2 text-sm font-medium">{sel.length} selected</span>
             {access.verify && (
               <>

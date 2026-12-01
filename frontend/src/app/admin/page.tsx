@@ -114,7 +114,7 @@ export default async function DashboardPage() {
       {runsData && <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <h2 className="text-sm font-semibold">Latest imports</h2>
-          <Link href="/admin/imports" className="inline-flex items-center gap-1 text-sm font-medium text-primary">All imports <ArrowRight className="size-4" /></Link>
+          <Link href="/admin/imports" className="-my-2 inline-flex items-center gap-1 py-2 text-sm font-medium text-primary">All imports <ArrowRight className="size-4" /></Link>
         </div>
         <ul className="divide-y divide-line">
           {d.latestImports.map((b) => (

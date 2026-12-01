@@ -82,7 +82,7 @@ export function AccountSettings({ initial, notice }: { initial: AccountOverview;
 
       <nav aria-label="On this page" className="flex flex-wrap gap-1.5">
         {[["profile", "Profile"], ["email", "Email"], ["password", "Password"], ["google", "Google sign-in"], ["sessions", "Devices"], ["activity", "Activity"]].map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-foreground">{label}</a>
+          <a key={id} href={`#${id}`} className="inline-flex min-h-8 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3.5">{label}</a>
         ))}
       </nav>
 
@@ -344,7 +344,7 @@ function PasswordInput({ id, value, onChange, autoComplete }: { id: string; valu
   return (
     <div className="relative">
       <Input id={id} type={show ? "text" : "password"} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} className="pr-10" />
-      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-subtle hover:text-foreground">
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground">
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
     </div>

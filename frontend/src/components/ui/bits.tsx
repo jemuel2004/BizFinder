@@ -71,7 +71,7 @@ export function Pagination({ page, pages, href }: { page: number; pages: number;
     if (p === 1 || p === pages || Math.abs(p - page) <= 1) nums.push(p);
     else if (nums[nums.length - 1] !== "…") nums.push("…");
   }
-  const item = "inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm transition-colors";
+  const item = "inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm transition-colors pointer-coarse:h-10 pointer-coarse:min-w-10";
   return (
     <nav aria-label="Pages" className="flex items-center justify-center gap-1">
       {page > 1 ? <Link href={href(page - 1)} className={cn(item, "text-muted hover:bg-surface-muted")} aria-label="Previous page"><ChevronLeft className="size-4" /></Link> : <span className={cn(item, "text-subtle/50")}><ChevronLeft className="size-4" /></span>}
@@ -101,7 +101,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           onClick={() => onChange(o.value)}
           className={cn(
             "inline-flex items-center gap-1.5 rounded-[10px] font-medium transition-all duration-200 [&_svg]:size-4",
-            size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]",
+            size === "sm" ? "h-7 px-2.5 text-xs pointer-coarse:h-9 pointer-coarse:px-3" : "h-8 px-3 text-[13px] pointer-coarse:h-10",
             value === o.value ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground",
           )}
         >
