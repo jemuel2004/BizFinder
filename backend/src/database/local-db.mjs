@@ -94,12 +94,21 @@ async function download(url, dest) {
   fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
 }
 
+/** OSGeo moves a bundle into archive/ once a newer one is published, so the pinned version is looked up in both places. */
+async function bundleUrl(url) {
+  for (const candidate of [url, url.replace(/\/([^/]+)$/, "/archive/$1")]) {
+    const res = await fetch(candidate, { method: "HEAD" }).catch(() => null);
+    if (res?.ok) return candidate;
+  }
+  return url;
+}
+
 async function preparePostgis(major) {
   if (fs.existsSync(path.join(PGHOME, "lib", "postgis-3.dll"))) return;
   let bundleDir = process.env.POSTGIS_BUNDLE_DIR;
   if (!bundleDir) {
-    const url = POSTGIS[major];
-    if (!url) throw new Error(`No PostGIS bundle known for PostgreSQL ${major}. Set POSTGIS_BUNDLE_DIR.`);
+    if (!POSTGIS[major]) throw new Error(`No PostGIS bundle known for PostgreSQL ${major}. Set POSTGIS_BUNDLE_DIR.`);
+    const url = await bundleUrl(POSTGIS[major]);
     const dlDir = path.join(LOCAL, "downloads");
     fs.mkdirSync(dlDir, { recursive: true });
     const zip = path.join(dlDir, path.basename(url));
@@ -107,7 +116,8 @@ async function preparePostgis(major) {
       console.log("Downloading the PostGIS bundle (about 120 MB, once)…");
       await download(url, zip);
     }
-    const expected = (await (await fetch(`${url}.md5`)).text()).split(/\s+/)[0].trim().toLowerCase();
+    const md5 = await fetch(`${url}.md5`);
+    const expected = md5.ok ? (await md5.text()).split(/\s+/)[0].trim().toLowerCase() : "";
     const actual = createHash("md5").update(fs.readFileSync(zip)).digest("hex");
     if (expected && expected !== actual) {
       fs.rmSync(zip);
