@@ -3,7 +3,6 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { corsOrigins, env } from "@/config/environment";
 import { sql } from "@/config/database";
 import { errorHandler, notFoundHandler, originCheck, requestContext } from "@/middleware";
-import { checkMailSettings } from "@/lib/mail/mailer";
 import { noteActivity } from "@/lib/jobs/signal";
 import { apiRouter } from "@/modules";
 
@@ -44,8 +43,6 @@ function cors(req: Request, res: Response, next: NextFunction) {
 }
 
 export function createApp() {
-  // Half-filled email settings stop the start, with a message saying what is missing.
-  checkMailSettings();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", trustProxy(env.TRUST_PROXY));

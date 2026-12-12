@@ -10,7 +10,7 @@ import { clearFailures } from "@/lib/auth/login-guard";
 import { cancelPendingCodes, revokeUserSessions } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { emit } from "@/lib/events";
-import { canReceiveMail, sendInBackground } from "@/lib/mail/mailer";
+import { canReceiveMail, sendAlert } from "@/lib/mail/mailer";
 import { emailChangedMail } from "@/lib/mail/security-mail";
 import { mediaUrl } from "@/lib/media";
 import { badRequest, conflict, handle, notFound, parseBody, uuidParam } from "@/utils/http";
@@ -74,7 +74,7 @@ usersRouter.patch("/users/:id", canManage, handle(async (req) => {
     // A sign-in or email change waiting for a code was for the old address.
     await cancelPendingCodes(id);
     // The old address would otherwise never hear about it.
-    if (canReceiveMail(cur.email)) sendInBackground(emailChangedMail({ email: cur.email, fullName: cur.full_name }, b.email, true));
+    if (canReceiveMail(cur.email)) sendAlert(emailChangedMail({ email: cur.email, fullName: cur.full_name }, b.email, true));
   }
   const changes = Object.fromEntries(
     ([["role", cur.role, b.role], ["status", cur.status, b.status], ["name", cur.full_name, b.fullName], ["email", cur.email.toLowerCase(), b.email]] as const).filter(([, a, z2]) => a !== z2).map(([k, a, z2]) => [k, [a, z2]]),

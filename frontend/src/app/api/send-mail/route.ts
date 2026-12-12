@@ -1,16 +1,11 @@
 /**
- * Mail relay: sends BizFinder's emails (sign-in codes and sign-in alerts) through a Gmail account. The
- * API calls it when its own host blocks outgoing SMTP, as Render's free plan does; Vercel doesn't.
+ * Mail relay: sends BizFinder's emails (sign-in codes and sign-in alerts) for the API, whose own host may
+ * block outgoing SMTP, as Render's free plan does; Vercel doesn't.
  *
- * Only the API can use it: every request must carry MAIL_RELAY_SECRET. This route is more specific
- * than /api/[...path], so it answers here instead of being forwarded to the API. Anything but POST is
- * answered with 405 (which setup-email.bat uses to check that it is deployed).
- *
- * Settings (Vercel → project → Settings → Environment Variables; never in the repository):
- *   SMTP_USER           the Gmail address the emails come from
- *   SMTP_PASSWORD       an app password for it (https://myaccount.google.com/apppasswords)
- *   MAIL_RELAY_SECRET   a long random text, the same as on the API
- *   SMTP_HOST, SMTP_PORT   only for another provider than Gmail
+ * The API sends the email account (set up in Settings → Accounts & security) along with each email, so
+ * nothing about email is set here. Only the API can use the relay: every request must carry PROXY_SECRET,
+ * the secret the website and the API already share. This route is more specific than /api/[...path], so it
+ * answers here instead of being forwarded to the API; anything but POST is answered with 405.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createTransport } from "nodemailer";
@@ -23,18 +18,20 @@ const digest = (text: string) => createHash("sha256").update(text).digest();
 const isText = (value: unknown, max: number): value is string => typeof value === "string" && value.length > 0 && value.length <= max;
 /** One plain address: no lists, names or line breaks. */
 const isAddress = (value: unknown): value is string => isText(value, 254) && /^[^\s@,;:<>()"[\]\\]+@[^\s@,;:<>()"[\]\\]+$/.test(value);
+/** A mail server's name, such as smtp.gmail.com. */
+const isHost = (value: unknown): value is string => isText(value, 253) && /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(value);
+/** The ports mail servers listen on (and nothing else, so the relay can't be pointed at other services). */
+const PORTS = new Set([465, 587, 2525, 25]);
 /** A sender name without anything that could break the header. */
 const senderName = (value: unknown) => (typeof value === "string" ? value.replace(/[\r\n"<>\\]/g, "").trim().slice(0, 60) : "") || "BizFinder";
 
 export async function POST(request: Request) {
-  const { SMTP_USER, SMTP_PASSWORD, MAIL_RELAY_SECRET } = process.env;
-  const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT?.trim() || 465);
-  if (!SMTP_USER?.trim() || !SMTP_PASSWORD || !MAIL_RELAY_SECRET?.trim()) return answer(503, { error: "NOT_SET_UP" });
+  const secret = process.env.PROXY_SECRET?.trim();
+  if (!secret) return answer(503, { error: "NOT_SET_UP" });
 
-  const [scheme, secret = ""] = (request.headers.get("authorization") ?? "").split(" ");
+  const [scheme, given = ""] = (request.headers.get("authorization") ?? "").split(" ");
   // Compared as hashes, which have the same length and take the same time whatever was sent.
-  if (scheme !== "Bearer" || !timingSafeEqual(digest(secret), digest(MAIL_RELAY_SECRET.trim()))) return answer(401, { error: "SECRET" });
+  if (scheme !== "Bearer" || !timingSafeEqual(digest(given), digest(secret))) return answer(401, { error: "SECRET" });
 
   if (Number(request.headers.get("content-length") ?? 0) > 200_000) return answer(413, { error: "MESSAGE" });
   let mail: Record<string, unknown>;
@@ -45,10 +42,10 @@ export async function POST(request: Request) {
   } catch {
     return answer(400, { error: "MESSAGE" });
   }
-  const { to, subject, text, html } = mail ?? {};
-  if (!isAddress(to) || !isText(subject, 200) || !isText(text, 20_000) || !isText(html, 60_000) || !Number.isInteger(port)) {
-    return answer(400, { error: "MESSAGE" });
-  }
+  const { to, subject, text, html, smtp } = mail ?? {};
+  const { host, port, user, password } = (smtp ?? {}) as Record<string, unknown>;
+  if (!isAddress(to) || !isText(subject, 200) || !isText(text, 20_000) || !isText(html, 60_000)) return answer(400, { error: "MESSAGE" });
+  if (!isHost(host) || typeof port !== "number" || !PORTS.has(port) || !isAddress(user) || !isText(password, 200)) return answer(400, { error: "ACCOUNT" });
 
   const local = host === "localhost" || host === "127.0.0.1";
   const transport = createTransport({
@@ -57,21 +54,13 @@ export async function POST(request: Request) {
     // Always encrypted: from the first byte on port 465, with STARTTLS on the others.
     secure: port === 465,
     requireTLS: port !== 465 && !local,
-    // Google shows app passwords in groups of four; the spaces are not part of them.
-    auth: { user: SMTP_USER.trim(), pass: /gmail|google/i.test(host) ? SMTP_PASSWORD.replace(/\s+/g, "") : SMTP_PASSWORD },
+    auth: { user, pass: password },
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
   });
   try {
-    await transport.sendMail({
-      from: { name: senderName(mail.fromName), address: SMTP_USER.trim() },
-      to,
-      subject,
-      text,
-      html,
-      headers: { "Auto-Submitted": "auto-generated" },
-    });
+    await transport.sendMail({ from: { name: senderName(mail.fromName), address: user }, to, subject, text, html, headers: { "Auto-Submitted": "auto-generated" } });
     return answer(200, { ok: true });
   } catch (err) {
     // The kind of problem only: the full message can contain addresses.

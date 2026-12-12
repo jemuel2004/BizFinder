@@ -13,9 +13,15 @@ import { cn } from "@/lib/utils";
 
 type Changed = Record<string, { at: string; by: string | null }>;
 
-/** One settings group, rendered from the shared registry. */
-export function SettingsForm({ group, values, defaults, changed, canEdit }: { group: SettingGroup; values: Record<string, unknown>; defaults: Record<string, unknown>; changed: Changed; canEdit: boolean }) {
-  const keys = useMemo(() => (Object.keys(SETTINGS) as (keyof typeof SETTINGS)[]).filter((k) => SETTINGS[k].group === group), [group]);
+type Key = keyof typeof SETTINGS;
+
+/** One settings group, rendered from the shared registry; `only` shows just those of its settings, in that order. */
+export function SettingsForm({ group, only, values, defaults, changed, canEdit }: { group: SettingGroup; only?: readonly string[]; values: Record<string, unknown>; defaults: Record<string, unknown>; changed: Changed; canEdit: boolean }) {
+  const onlyKeys = only?.join(",");
+  const keys = useMemo(() => {
+    const inGroup = (k: string): k is Key => k in SETTINGS && SETTINGS[k as Key].group === group;
+    return onlyKeys ? onlyKeys.split(",").filter(inGroup) : (Object.keys(SETTINGS) as Key[]).filter(inGroup);
+  }, [group, onlyKeys]);
   const [draft, setDraft] = useState<Record<string, unknown>>(() => Object.fromEntries(keys.map((k) => [k, values[k]])));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);

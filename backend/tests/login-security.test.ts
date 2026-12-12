@@ -1,8 +1,9 @@
 /**
- * Sign-in security: blocks after failed sign-ins, codes sent by email, sign-in alerts, the check for
- * requests from other sites, and the screen for temporary passwords. Runs the API in this process
- * against the LOCAL database (npm run db:start -w backend) and replaces email with a fake that keeps
- * the messages, so nothing is ever sent.
+ * Sign-in security: blocks after failed sign-ins, codes sent by email, sign-in alerts, setting up email
+ * in Settings, the check for requests from other sites, and the screen for temporary passwords. Runs the
+ * API in this process against the LOCAL database (npm run db:start -w backend) and replaces sending with
+ * a fake that keeps the messages, so nothing is ever sent. The email settings the tests make are their
+ * own (lib/mail/email-settings.ts), so the email set up in the local database is never touched.
  *
  *   npm test -w backend
  */
@@ -23,7 +24,9 @@ if (!["127.0.0.1", "localhost", "[::1]"].includes(database.hostname)) {
 const { createApp } = await import("../src/app");
 const { closeDatabase, sql } = await import("../src/config/database");
 const { hashPassword } = await import("../src/lib/auth/password");
-const { MailError, setMailTransport } = await import("../src/lib/mail/mailer");
+const { MailError, relayTransport, setMailTransport } = await import("../src/lib/mail/mailer");
+const { EMAIL_SETTING, recordTest, saveEmailAccount, setEmailSwitches } = await import("../src/lib/mail/email-settings");
+const { openSecret, sealSecret } = await import("../src/lib/secret-box");
 const { getSettings } = await import("../src/lib/settings");
 type Mail = import("../src/lib/mail/mailer").Mail;
 
@@ -53,7 +56,21 @@ const mailTo = (to: string) => sent.filter((m) => m.to === to);
 /** The newest sign-in code sent to an address. */
 const codeFor = (to: string) => mailTo(to).map((m) => /^(\d{6}) is your/.exec(m.subject)?.[1]).filter(Boolean).at(-1) as string | undefined;
 /** Lets the API send its alerts (they go out in the background). */
-const settle = () => new Promise((r) => setTimeout(r, 150));
+const settle = () => new Promise((r) => setTimeout(r, 250));
+
+/** The account an administrator would connect in Settings; Google's app passwords come in groups of four. */
+const SENDER = `sender.${RUN}@mailtest.ph`;
+const APP_PASSWORD = "abcd efgh ijkl mnop";
+const SENDER_ACCOUNT = { user: SENDER, password: APP_PASSWORD.replace(/ /g, ""), host: "smtp.gmail.com", port: 465 };
+
+/** Email set up as in Settings (account saved, a test went through, switches as given), or not at all. */
+async function useEmail(on: { codes: boolean; alerts: boolean } | null) {
+  await sql`DELETE FROM system_settings WHERE key = ${EMAIL_SETTING}`;
+  if (!on) return;
+  await saveEmailAccount({ user: SENDER, password: APP_PASSWORD });
+  await recordTest(SENDER_ACCOUNT, true);
+  await setEmailSwitches(on);
+}
 
 // --- A browser: its own cookies and IP address --------------------------------------------------------
 
@@ -114,15 +131,19 @@ before(async () => {
   await new Promise((r) => server.once("listening", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   max = (await getSettings())["security.maxLoginAttempts"];
+  setMailTransport(fakeMail);
   // Left over by an earlier run that stopped half-way (these test addresses are never real visitors).
   await sql`DELETE FROM login_attempts WHERE ip << '203.0.113.0/24'::inet`;
 });
 
 after(async () => {
   setMailTransport(null);
+  await useEmail(null);
   await new Promise((r) => server.close(r));
   if (created.length) {
     await sql`DELETE FROM audit_logs WHERE entity_type = 'user' AND entity_id = ANY(${created})`;
+    // Settings changes made by the test administrators.
+    await sql`DELETE FROM audit_logs WHERE entity_type IS NULL AND user_id = ANY(${created})`;
     await sql`DELETE FROM users WHERE id = ANY(${created})`;
   }
   await sql`DELETE FROM login_attempts WHERE host(ip) = ANY(${ips})`;
@@ -130,10 +151,10 @@ after(async () => {
   await closeDatabase();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   sent = [];
   mailFails = false;
-  setMailTransport(null);
+  await useEmail(null);
 });
 
 // --- Without email: the password is enough, failures block ------------------------------------------------
@@ -152,7 +173,7 @@ describe("blocking after failed sign-ins", () => {
   });
 
   test("wrong passwords count down, then block the address for 5 minutes, even for the right password", async () => {
-    setMailTransport(fakeMail);
+    await useEmail({ codes: false, alerts: true });
     const user = await makeUser("blocked");
     const b = nextIp();
     for (let i = 1; i < max; i++) {
@@ -178,7 +199,7 @@ describe("blocking after failed sign-ins", () => {
   });
 
   test("blocks grow: 5, then 10, then 15 minutes; the owner is emailed at the first only", async () => {
-    setMailTransport(fakeMail);
+    await useEmail({ codes: false, alerts: true });
     const user = await makeUser("escalate");
     const minutes: number[] = [];
     for (let round = 0; round < 4; round++) {
@@ -245,7 +266,7 @@ describe("blocking after failed sign-ins", () => {
 // --- With email: a code after the password ---------------------------------------------------------------
 
 describe("codes sent by email", () => {
-  beforeEach(() => setMailTransport(fakeMail));
+  beforeEach(() => useEmail({ codes: true, alerts: true }));
 
   test("the right password asks for the code; the right code signs in once; an alert follows", async () => {
     const user = await makeUser("twostep");
@@ -361,6 +382,132 @@ describe("codes sent by email", () => {
     assert.equal(row.email, next);
     await settle();
     assert.ok(mailTo(user.email).some((m) => /sign-in email was changed/.test(m.subject)), "the old address is told");
+  });
+});
+
+// --- Setting up email in Settings --------------------------------------------------------------------------
+
+describe("setting up email in Settings", () => {
+  async function signedInAdmin(name: string) {
+    const admin = await makeUser(name, { role: "admin" });
+    const b = nextIp();
+    assert.equal((await b.login(admin.email)).status, 200);
+    return { admin, b };
+  }
+
+  test("the app password is kept encrypted, and never sent back or logged", async () => {
+    const { b } = await signedInAdmin("emailadmin");
+    const empty = await b.call("GET", "/api/admin/auth/email");
+    assert.equal(empty.status, 200);
+    assert.equal(empty.body.account, null);
+    assert.equal(empty.body.codesActive, false);
+
+    const res = await b.call("PUT", "/api/admin/auth/email/account", { user: SENDER, password: APP_PASSWORD });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.account, { user: SENDER, host: "smtp.gmail.com", port: 465, passwordReadable: true });
+    assert.equal(res.body.testedAt, null);
+    const [row] = await sql<{ value: { password: string } }[]>`SELECT value FROM system_settings WHERE key = ${EMAIL_SETTING}`;
+    assert.ok(!JSON.stringify(row.value).includes("abcd"), "not stored as text");
+    assert.equal(openSecret(row.value.password, "email-password"), SENDER_ACCOUNT.password, "stored without Google's spaces");
+    assert.ok(!JSON.stringify((await b.call("GET", "/api/admin/auth/email")).body).includes("abcd"), "never sent back");
+    const logs = await sql`SELECT summary, details FROM audit_logs WHERE action = 'settings.email_account' AND details->>'user' = ${SENDER}`;
+    assert.ok(logs.length >= 1);
+    assert.ok(!JSON.stringify(logs).includes("abcd"), "not in the audit log");
+
+    assert.equal((await b.call("PUT", "/api/admin/auth/email/account", { user: SENDER })).status, 200, "saved again without it: it is kept");
+    const other = await b.call("PUT", "/api/admin/auth/email/account", { user: address("other-sender") });
+    assert.equal(other.status, 422, "another address needs its own password");
+    assert.ok(other.body.fieldErrors.password);
+    const badPort = await b.call("PUT", "/api/admin/auth/email/account", { user: SENDER, port: 8080 });
+    assert.equal(badPort.status, 422);
+  });
+
+  test("codes and alerts wait for a test email that went through; a new app password pauses them", async () => {
+    const { admin, b } = await signedInAdmin("emailsetup");
+    await b.call("PUT", "/api/admin/auth/email/account", { user: SENDER, password: APP_PASSWORD });
+    const early = await b.call("PATCH", "/api/admin/auth/email", { codes: true });
+    assert.equal(early.status, 409);
+    assert.equal(early.body.code, "email_untested");
+
+    mailFails = true;
+    const failed = await b.call("POST", "/api/admin/auth/email/test");
+    assert.equal(failed.status, 503);
+    assert.equal(failed.body.code, "email_failed");
+    assert.match(failed.body.error, /did not accept/);
+    const afterFailure = (await b.call("GET", "/api/admin/auth/email")).body;
+    assert.equal(afterFailure.testedAt, null);
+    assert.match(afterFailure.lastError, /did not accept/);
+
+    mailFails = false;
+    const ok = await b.call("POST", "/api/admin/auth/email/test");
+    assert.equal(ok.status, 200);
+    assert.ok(ok.body.testedAt);
+    assert.equal(ok.body.lastError, null);
+    assert.ok(mailTo(admin.email).some((m) => /test email/.test(m.subject)), "the test went to the administrator");
+
+    const on = await b.call("PATCH", "/api/admin/auth/email", { codes: true, alerts: true });
+    assert.equal(on.status, 200);
+    assert.equal(on.body.codesActive, true);
+    assert.equal(on.body.alertsActive, true);
+    const user = await makeUser("aftersetup");
+    assert.equal((await nextIp().login(user.email)).body.code?.email, user.email, "signing in now asks for a code");
+
+    const changed = await b.call("PUT", "/api/admin/auth/email/account", { user: SENDER, password: "wxyz wxyz wxyz wxyz" });
+    assert.equal(changed.body.codes, true, "the switch stays on");
+    assert.equal(changed.body.codesActive, false, "but waits for the next test");
+    assert.ok((await nextIp().login(user.email)).body.user, "meanwhile the password is enough");
+
+    const off = await b.call("DELETE", "/api/admin/auth/email");
+    assert.equal(off.status, 200);
+    assert.equal(off.body.account, null);
+  });
+
+  test("only administrators reach the email settings", async () => {
+    const analyst = await makeUser("emailanalyst");
+    const b = nextIp();
+    await b.login(analyst.email);
+    assert.equal((await b.call("GET", "/api/admin/auth/email")).status, 403);
+    assert.equal((await b.call("PUT", "/api/admin/auth/email/account", { user: SENDER, password: APP_PASSWORD })).status, 403);
+    assert.equal((await nextIp().call("GET", "/api/admin/auth/email")).status, 401);
+  });
+
+  test("the website's relay gets the account with each email, and only with the shared secret", async () => {
+    const { createServer } = await import("node:http");
+    let got: { auth?: string; body?: Record<string, unknown> } = {};
+    let status = 200;
+    const relay = createServer((req, res) => {
+      let data = "";
+      req.on("data", (chunk) => (data += chunk));
+      req.on("end", () => {
+        got = { auth: req.headers.authorization, body: JSON.parse(data) };
+        res.writeHead(status, { "content-type": "application/json" }).end(status === 200 ? '{"ok":true}' : '{"error":"SECRET"}');
+      });
+    });
+    await new Promise<void>((r) => relay.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${(relay.address() as AddressInfo).port}/api/send-mail`;
+    const mail = { to: address("relay-to"), subject: "Hello", text: "Hello", html: "<p>Hello</p>" };
+    const secret = "s".repeat(32);
+    try {
+      await relayTransport(SENDER_ACCOUNT, url, secret).send(mail, "Site\r\nBcc: x");
+      assert.equal(got.auth, `Bearer ${secret}`);
+      assert.deepEqual(got.body?.smtp, SENDER_ACCOUNT);
+      assert.equal(got.body?.to, mail.to);
+      assert.equal(got.body?.fromName, "SiteBcc: x", "no line breaks in the sender's name");
+      status = 401;
+      await assert.rejects(relayTransport(SENDER_ACCOUNT, url, "wrong").send(mail, "Site"), /PROXY_SECRET/);
+      await assert.rejects(relayTransport(SENDER_ACCOUNT, "http://relay.example/api/send-mail", secret).send(mail, "Site"), /https/, "never unencrypted to another computer");
+    } finally {
+      await new Promise((r) => relay.close(r));
+    }
+  });
+
+  test("a sealed secret opens only unchanged, and only for what it was sealed for", () => {
+    const sealed = sealSecret("app password", "email-password");
+    assert.equal(openSecret(sealed, "email-password"), "app password");
+    assert.equal(openSecret(sealed, "another-purpose"), null);
+    const last = sealed.at(-1) === "A" ? "B" : "A";
+    assert.equal(openSecret(`${sealed.slice(0, -1)}${last}`, "email-password"), null);
+    assert.notEqual(sealSecret("app password", "email-password"), sealed, "a new nonce each time");
   });
 });
 

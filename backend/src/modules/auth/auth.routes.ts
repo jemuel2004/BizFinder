@@ -13,7 +13,7 @@ import { dummyHash, hashPassword, needsRehash, verifyPassword } from "@/lib/auth
 import { createSession, destroySession, getCurrentUser, revokeUserSessions } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { emit } from "@/lib/events";
-import { canReceiveMail, mailEnabled, sendInBackground } from "@/lib/mail/mailer";
+import { canReceiveMail, codesOn, sendAlert } from "@/lib/mail/mailer";
 import { blockedMail, emailChangedMail, loginAlertMail } from "@/lib/mail/security-mail";
 import { retireMedia, imageBody, mediaUrl, processImage, saveMedia } from "@/lib/media";
 import { getSettings } from "@/lib/settings";
@@ -25,8 +25,8 @@ export const authRouter = Router();
 
 // --- Signing in -------------------------------------------------------------------------------------
 //
-// Step one is the email and password. When email is set up (SMTP or the mail relay, see
-// lib/mail/mailer.ts), step two is the six-digit code sent to the sign-in email (/code/verify).
+// Step one is the email and password. When sign-in codes are on (Settings → Accounts & security, see
+// lib/mail/email-settings.ts), step two is the six-digit code sent to the sign-in email (/code/verify).
 // Wrong passwords and wrong codes both count as failed sign-ins (lib/auth/login-guard.ts).
 
 type Account = { id: string; email: string; full_name: string; role: Role; status: string; must_change_password: boolean };
@@ -36,7 +36,7 @@ const suspended = () => new HttpError(403, "This account is suspended. Contact a
 const emailField = (message: string) => new HttpError(422, message, "invalid", { email: message });
 const EMAIL_TAKEN = "Another staff account already uses that email address.";
 
-/** Signs someone in: the last step, once the password (and the code, when email is set up) was right. */
+/** Signs someone in: the last step, once the password (and the code, when codes are on) was right. */
 async function logIn(res: Response, account: Account, alsoInTransaction?: (tx: Db) => Promise<void>) {
   await sql.begin(async (tx) => {
     await alsoInTransaction?.(tx);
@@ -62,7 +62,7 @@ async function failedLogin(attempt: Attempt, account: Account | null, wrong: (le
     );
     // Only at the first block until the next sign-in: failing on purpose must not flood someone's inbox.
     if (failure.first && account.status === "active" && canReceiveMail(account.email)) {
-      sendInBackground(blockedMail({ email: account.email, fullName: account.full_name }, failure.failures, failure.minutes));
+      sendAlert(blockedMail({ email: account.email, fullName: account.full_name }, failure.failures, failure.minutes));
     }
   }
   return blockedError(failure.minutes * 60);
@@ -91,7 +91,7 @@ authRouter.post("/login", rateLimit({ windowMs: 60_000, max: 20, key: "login" })
     await sql`UPDATE users SET password_hash = ${await hashPassword(given)} WHERE id = ${account.id}`.catch(() => {});
   }
 
-  if (mailEnabled()) {
+  if (await codesOn()) {
     // An address that can't receive email (such as the sample accounts' @bizfinder.ph) could never get a
     // code: the person gives a real one first (/code/email), which becomes their sign-in email once they
     // enter the code sent to it.
@@ -174,7 +174,7 @@ async function finishLogin(req: Request, res: Response, pending: PendingCode, co
     await audit("user.email_changed", { type: "user", id: account.id }, `Changed their email to ${newEmail} when signing in`, { email: [account.email, newEmail] }, { userId: account.id });
     await emit("user_changed", { id: account.id });
   }
-  sendInBackground(loginAlertMail({ email: newEmail ?? account.email, fullName: account.full_name }, "password"));
+  sendAlert(loginAlertMail({ email: newEmail ?? account.email, fullName: account.full_name }, "password"));
   return { ok: true, user: signedIn({ ...account, email: newEmail ?? account.email }) };
 }
 
@@ -189,7 +189,7 @@ async function finishEmailChange(pending: PendingCode, code: string): Promise<{ 
   });
   await audit("user.email_changed", { type: "user", id: user.id }, `Changed their email to ${newEmail}`, { email: [user.email, newEmail] });
   await emit("user_changed", { id: user.id });
-  if (canReceiveMail(user.email)) sendInBackground(emailChangedMail({ email: user.email, fullName: user.fullName }, newEmail, false));
+  if (canReceiveMail(user.email)) sendAlert(emailChangedMail({ email: user.email, fullName: user.fullName }, newEmail, false));
   return { ok: true, user: { ...user, email: newEmail } };
 }
 

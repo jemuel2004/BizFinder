@@ -10,8 +10,19 @@ import { env } from "@/config/environment";
 import { closeDatabase, waitForDatabase } from "@/config/database";
 import { listenForEvents } from "@/lib/events";
 import { startWorker } from "@/lib/jobs/worker";
+import { emailState } from "@/lib/mail/email-settings";
 import { mailVia } from "@/lib/mail/mailer";
 import { createApp } from "./app";
+
+/** One line about email in the log: what is on, and how it is sent. */
+async function logEmail() {
+  const { saved, account, codes, alerts } = await emailState();
+  const via = mailVia() === "relay" ? "through the website's mail relay" : "by SMTP";
+  if (!saved) console.log("[api] email: not set up, so sign-in needs only the password (Settings → Accounts & security → Email codes)");
+  else if (!account) console.log("[api] email: the saved app password can't be read here (PROXY_SECRET changed?); enter it again in Settings → Accounts & security");
+  else if (codes || alerts) console.log(`[api] email: ${[codes && "sign-in codes", alerts && "sign-in alerts"].filter(Boolean).join(" and ")} on, sent ${via}`);
+  else console.log(`[api] email: account saved, codes and alerts off (sent ${via} once on)`);
+}
 
 async function main() {
   await waitForDatabase("api");
@@ -21,10 +32,7 @@ async function main() {
   const worker = embedded ? await startWorker({ embedded: true, listen }) : null;
   const server = createApp().listen(env.PORT, env.HOST, () => {
     console.log(`[api] listening on http://${env.HOST === "0.0.0.0" ? "localhost" : env.HOST}:${env.PORT}${embedded ? " (with the worker)" : ""}`);
-    const via = mailVia();
-    console.log(via
-      ? `[api] email: on, ${via === "relay" ? "through the website's mail relay" : "by SMTP"} (sign-in codes and sign-in alerts)`
-      : "[api] email: not set up, so sign-in needs only the password (see docs/DEPLOYMENT.md, step 8)");
+    logEmail().catch(() => {});
   });
   const shutdown = async (signal: string) => {
     console.log(`[api] ${signal} received, shutting down`);

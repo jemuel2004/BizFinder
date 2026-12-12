@@ -27,7 +27,8 @@
     "import": "npm run import -w backend --",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w backend && npm run typecheck -w frontend",
     "db:copy": "npm run db:copy -w backend --",
-    "user:password": "npm run user:password -w backend --"
+    "user:password": "npm run user:password -w backend --",
+    "email:off": "npm run email:off -w backend"
   },
   "devDependencies": {
     "concurrently": "^10.0.6"

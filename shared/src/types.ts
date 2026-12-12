@@ -258,15 +258,31 @@ export type SignedInUser = { id: string; email: string; fullName: string; role: 
 /** The answer to the email and password: signed in, or the code sent by email comes next. */
 export type LoginResult = { ok: true; user: SignedInUser; code?: undefined } | { ok: true; code: EmailCodeStep; user?: undefined };
 
-/** Settings → Accounts & security → Email and two-step sign-in. */
-export type EmailStatus = {
-  /** Email is set up: sign-in asks for a code sent by email, and staff get sign-in alerts. */
-  enabled: boolean;
-  /** Straight to an SMTP server, or through the website's mail relay. */
-  via: "smtp" | "relay" | null;
+/** Settings → Accounts & security → Email codes (the app password is never sent back). */
+export type EmailSettingsView = {
+  /** The account emails come from; null before one is saved. */
+  account: {
+    user: string;
+    host: string;
+    port: number;
+    /** False when the saved app password can't be read any more (the server's secret changed): enter it again. */
+    passwordReadable: boolean;
+  } | null;
+  /** When a test email last went through with the account as saved; null until then. Codes and alerts wait for it. */
+  testedAt: string | null;
+  /** Why the last test email failed. */
+  lastError: string | null;
+  /** The switches as set: sign-in codes, and sign-in alerts. */
+  codes: boolean;
+  alerts: boolean;
+  /** What is in force now: switched on, and a test email went through. */
+  codesActive: boolean;
+  alertsActive: boolean;
+  /** How emails leave: by SMTP from the API, or through the website (where the API's host may block SMTP). */
+  via: "smtp" | "relay";
   /** Staff accounts on addresses that can't receive email: they are asked for a real one at their next sign-in. */
   unreachableAccounts: number;
-  /** Where "Send a test email" sends to: the administrator's own address, or null when it can't receive email. */
+  /** Where test emails go: the administrator's own address, or null when it can't receive email. */
   testTo: string | null;
 };
 
@@ -277,8 +293,11 @@ export type AccountOverview = {
   lastLoginAt: string | null;
   passwordChangedAt: string | null;
   passwordMinLength: number;
-  /** Sign-in asks for a code sent to the sign-in email (set up by an administrator). */
-  twoStep: { enabled: boolean; emailReachable: boolean };
+  /**
+   * Set up by an administrator: enabled, sign-in asks for a code sent to the sign-in email; alerts, an email
+   * follows every sign-in.
+   */
+  twoStep: { enabled: boolean; alerts: boolean; emailReachable: boolean };
   google: {
     /** An administrator has set up sign-in with Google and it is turned on. */
     available: boolean;

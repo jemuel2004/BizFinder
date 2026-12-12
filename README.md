@@ -37,7 +37,6 @@ On the sign-in page you can also click a demo account to sign in with it. Passwo
 | `start-backend.bat` | `npm run dev:backend` | database, API and worker | http://localhost:4000/api/health |
 | `start-frontend.bat` | `npm run dev:frontend` | the website only (start the backend first) | http://localhost:3000 |
 | `setup.bat` | `npm run setup` | first-time setup (add `--skip-data` to skip the OpenStreetMap download) | |
-| `setup-email.bat` | | guided setup of sign-in codes by email on the deployed site ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), step 8) | |
 
 On macOS or Linux use `./start.sh setup|dev|backend|frontend|prod` with your own PostgreSQL + PostGIS (set `DATABASE_URL` in `backend/.env.local`), or Docker: `cp .env.docker.example .env && docker compose up -d --build`.
 
@@ -99,15 +98,15 @@ Google identifies a person by their Google account id, never by the email alone,
 
 - **Passwords** are hashed with scrypt (N = 2^15; older hashes are upgraded at the next sign-in). Unknown addresses take the same time as real ones, so the sign-in form doesn't reveal who has an account.
 - **Blocking:** 5 wrong passwords or codes in a row block sign-in with that email for 5 minutes, the next 5 for 10, then 15 minutes each time, even with the right password. It is kept in the database, works the same for addresses without an account, and the number is set in *Settings → Accounts & security*. Each internet connection is also limited to 60 failed sign-ins in 15 minutes. `npm run user:password -- <email>` lifts a block.
-- **Two-step sign-in:** once email is set up ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), step 8, or double-click `setup-email.bat`), signing in with a password and changing a sign-in email also need a six-digit code sent by email. A code works once, for 10 minutes, only in the browser that asked for it; wrong codes count as wrong passwords; only hashes are stored. Signing in with Google needs no code.
-- **Sign-in alerts** by email: after every sign-in (time, device, IP address), when wrong tries block an account, and to the old address when the sign-in email changes.
+- **Two-step sign-in:** set up in **Settings → Accounts & security → Email codes**, in three steps: connect a Gmail address with an app password, send a test email, turn codes on ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), step 8). From then on, signing in with a password and changing a sign-in email also need a six-digit code sent by email. A code works once, for 10 minutes, only in the browser that asked for it; wrong codes count as wrong passwords; only hashes are stored. Signing in with Google needs no code. The app password is stored encrypted (AES-256-GCM) and never shown again; codes only switch on after a test email went through, and `npm run email:off` switches them off from the command line if email ever stops working.
+- **Sign-in alerts** by email (their own switch, next to the codes): after every sign-in (time, device, IP address), when wrong tries block an account, and to the old address when the sign-in email changes.
 - **Temporary passwords** (new accounts, resets, `npm run db:copy`) must be replaced first: until then the API refuses every other staff request.
 - **Sessions** are kept in PostgreSQL (only a SHA-256 hash of the token) behind an HttpOnly, SameSite=Lax cookie, named `__Host-…` and Secure on HTTPS. Signing in always starts a new session; changing the password, a reset or a suspension ends the others.
 - **Forged requests:** anything that changes data must come from the site itself (Origin check), on top of the SameSite cookie.
 - **Headers:** the API answers with a deny-all Content-Security-Policy, `nosniff`, `X-Frame-Options: DENY` and HSTS on HTTPS; the website limits framing, plugins, `<base>` and form targets, and also sends HSTS.
 - Every request is validated (zod), all SQL is parameterised, every staff endpoint checks the role's permissions (hiding a button is never the only protection), errors never show database details, and important actions go to the audit log.
 
-`npm test -w backend` checks sign-in blocking, codes and sessions against the local database (it refuses to run against any other).
+`npm test -w backend` checks sign-in blocking, codes, the email setup and sessions against the local database (it refuses to run against any other).
 
 ## Printing
 
@@ -136,14 +135,15 @@ backend/src/
                                        pipeline (stages), uploads (chunked), batches, runner
   lib/                                 pois (search), tiles (vector tiles), stats, geo, duplicates, exports,
                                        auth (sessions, passwords, Google, sign-in blocks, email codes),
-                                       mail (sending, security emails), events (live updates), media, …
+                                       mail (email settings, sending, security emails), secret-box (encrypted
+                                       secrets in the database), events (live updates), media, …
   database/                            migrations/, migrate, seed, local-db.mjs, loaders/ (geography, OSM, files)
 frontend/src/
   app/(public)/                        home, directory, map, places/[id], nearby, insights, areas, about, suggest
   app/admin/                           dashboard, places, imports, sources, quality, corrections, analytics,
                                        reports, users, audit, settings/[account|group|taxonomy|geography|system]
   app/api/[...path]/route.ts           forwards /api to the backend (so the two can be hosted anywhere)
-  app/api/send-mail/route.ts           mail relay for the backend's emails (docs/DEPLOYMENT.md, step 8)
+  app/api/send-mail/route.ts           mail relay for the backend's emails, where its host blocks SMTP (step 8)
   components/                          ui/ (design system), layout/, poi/, map/, charts/, insights/, admin/, home/,
                                        live/ (live updates), print/ (print template), auth/
   lib/                                 api (server), client (browser), uploader (chunked uploads), meta, live

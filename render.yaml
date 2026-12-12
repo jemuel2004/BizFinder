@@ -36,10 +36,7 @@ services:
       # The site's public address on Vercel, e.g. https://bizfinder.vercel.app (no trailing slash).
       - key: APP_URL
         sync: false
-      # Copy this generated value to the Vercel project as PROXY_SECRET.
+      # Copy this generated value to the Vercel project as PROXY_SECRET. Email (set up in the console,
+      # docs/DEPLOYMENT.md step 8) goes out through the website with it, since the free plan blocks SMTP.
       - key: PROXY_SECRET
         generateValue: true
-      # Optional, sign-in codes and sign-in alerts by email (docs/DEPLOYMENT.md, step 8, or setup-email.bat):
-      # add MAIL_RELAY_SECRET in the dashboard (Environment), the same value as on Vercel, once the website's
-      # mail relay works. It isn't listed here so that a new Blueprint never asks for it: with the secret set
-      # but no working relay, nobody could sign in. Delete it to switch the codes off.

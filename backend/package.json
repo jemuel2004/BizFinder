@@ -26,7 +26,8 @@
     "import": "tsx --env-file-if-exists=.env.local src/database/loaders/import-files.ts",
     "db:copy": "tsx --env-file-if-exists=.env.local src/database/copy-to.ts",
     "migrate": "node --env-file-if-exists=.env.local dist/migrate.js",
-    "user:password": "tsx --env-file-if-exists=.env.local src/database/reset-password.ts"
+    "user:password": "tsx --env-file-if-exists=.env.local src/database/reset-password.ts",
+    "email:off": "tsx --env-file-if-exists=.env.local src/database/email-off.ts"
   },
   "dependencies": {
     "@bizfinder/shared": "*",

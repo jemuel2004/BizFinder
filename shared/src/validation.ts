@@ -29,6 +29,31 @@ export const emailChangeSchema = z.object({
   currentPassword: z.string().min(1, "Enter your current password").max(200),
 });
 
+/** Ports a mail server may be reached on: 465 (encrypted from the start), 587 (STARTTLS), 2525 and 25. */
+export const SMTP_PORTS = [465, 587, 2525, 25] as const;
+
+/** Settings → Accounts & security → Email codes: the account the emails come from. */
+export const emailAccountSchema = z.object({
+  user: z.string().trim().toLowerCase().email("Enter the full email address, such as name@gmail.com").max(160),
+  /** Empty or left out: keep the saved app password. */
+  password: z.string().max(200).optional(),
+  host: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(253)
+    .regex(/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/, "Enter the mail server's name, such as smtp.gmail.com")
+    .optional(),
+  port: z
+    .number()
+    .int()
+    .refine((p) => (SMTP_PORTS as readonly number[]).includes(p), "Use port 465, 587, 2525 or 25")
+    .optional(),
+});
+
+/** Turns sign-in codes and sign-in alerts on or off. */
+export const emailSwitchesSchema = z.object({ codes: z.boolean().optional(), alerts: z.boolean().optional() });
+
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1, "Enter your current password"),
   newPassword: z.string().min(8, "Use at least 8 characters").max(200),

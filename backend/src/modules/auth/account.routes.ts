@@ -13,7 +13,8 @@ import { clearFailures } from "@/lib/auth/login-guard";
 import { cancelPendingCodes, createSession, currentSessionId } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { emit } from "@/lib/events";
-import { canReceiveMail, mailEnabled, sendInBackground } from "@/lib/mail/mailer";
+import { emailState } from "@/lib/mail/email-settings";
+import { canReceiveMail, codesOn, sendAlert } from "@/lib/mail/mailer";
 import { loginAlertMail } from "@/lib/mail/security-mail";
 import { getSettings } from "@/lib/settings";
 import { rateLimit } from "@/middleware";
@@ -33,7 +34,7 @@ accountRouter.get("/me/account", handle(async (_req, res): Promise<AccountOvervi
   res.setHeader("Cache-Control", "private, no-store");
   const user = await requireUser();
   const current = currentSessionId() ?? "";
-  const [[u], sessions, activity, google, settings] = await Promise.all([
+  const [[u], sessions, activity, google, settings, email] = await Promise.all([
     sql<{ created_at: Date; last_login_at: Date | null; password_changed_at: Date | null; google_email: string | null; google_linked_at: Date | null }[]>`
       SELECT created_at, last_login_at, password_changed_at, google_email, google_linked_at FROM users WHERE id = ${user.id}`,
     sql<{ id: string; method: "password" | "google"; ip: string | null; user_agent: string | null; created_at: Date; last_seen_at: Date; expires_at: Date }[]>`
@@ -46,6 +47,7 @@ accountRouter.get("/me/account", handle(async (_req, res): Promise<AccountOvervi
        ORDER BY created_at DESC LIMIT 15`,
     googleConfig(),
     getSettings(),
+    emailState(),
   ]);
   return {
     user,
@@ -53,7 +55,7 @@ accountRouter.get("/me/account", handle(async (_req, res): Promise<AccountOvervi
     lastLoginAt: u.last_login_at?.toISOString() ?? null,
     passwordChangedAt: u.password_changed_at?.toISOString() ?? null,
     passwordMinLength: settings["security.passwordMinLength"],
-    twoStep: { enabled: mailEnabled(), emailReachable: canReceiveMail(user.email) },
+    twoStep: { enabled: email.codes, alerts: email.alerts, emailReachable: canReceiveMail(user.email) },
     google: { available: googleReady(google), email: u.google_email, linkedAt: u.google_linked_at?.toISOString() ?? null },
     sessions: sessions.map((s) => ({
       id: s.id.slice(0, 16), current: s.id === current, method: s.method, ip: s.ip, userAgent: s.user_agent,
@@ -64,7 +66,7 @@ accountRouter.get("/me/account", handle(async (_req, res): Promise<AccountOvervi
 }));
 
 /**
- * Changes the sign-in email. When email is set up the new address only counts once the code sent to it
+ * Changes the sign-in email. When sign-in codes are on the new address only counts once the code sent to it
  * is entered (/api/auth/code/verify): a typing mistake would otherwise lock the person out for good.
  */
 accountRouter.patch("/me/email", rateLimit({ windowMs: 15 * 60_000, max: 10, key: "account-email" }), handle(async (req, res): Promise<{ ok: true; user: SessionUser; code?: EmailCodeStep }> => {
@@ -77,7 +79,7 @@ accountRouter.patch("/me/email", rateLimit({ windowMs: 15 * 60_000, max: 10, key
   if (email === user.email.toLowerCase()) throw new HttpError(422, "That is already your email address.", "invalid", { email: "That is already your email address." });
   const [taken] = await sql`SELECT 1 FROM users WHERE email = ${email} AND id <> ${user.id}`;
   if (taken) throw new HttpError(422, "Another staff account already uses that email address.", "invalid", { email: "Another staff account already uses that email address." });
-  if (mailEnabled()) {
+  if (await codesOn()) {
     if (!canReceiveMail(email)) throw new HttpError(422, "Use an email address you can open: a code is sent to it.", "invalid", { email: "Use an email address you can open: a code is sent to it." });
     return { ok: true, user, code: await startCode(req, res, { purpose: "email", userId: user.id, email }) };
   }
@@ -206,7 +208,7 @@ accountRouter.get("/google/callback", async (req: Request, res: Response, next: 
     if (profile.email) await sql`UPDATE users SET google_email = ${profile.email} WHERE id = ${u.id} AND google_email IS DISTINCT FROM ${profile.email}`;
     await clearFailures(u.email);
     await audit("auth.login", { type: "user", id: u.id }, "Signed in with Google", { method: "google" }, { userId: u.id });
-    if (canReceiveMail(u.email)) sendInBackground(loginAlertMail({ email: u.email, fullName: u.full_name }, "google"));
+    if (canReceiveMail(u.email)) sendAlert(loginAlertMail({ email: u.email, fullName: u.full_name }, "google"));
     return res.redirect(303, safeNext(pending.next));
   } catch (err) {
     if (err instanceof GoogleFlowError) {

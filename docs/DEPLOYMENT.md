@@ -117,41 +117,28 @@ From now on, every `git push` to `main` redeploys both automatically; database u
 Without email, signing in needs only the password. (Wrong passwords always count: 5 in a row block sign-in with that email for 5 minutes, then 10, then 15 minutes each time.) With email:
 
 - every sign-in with a password also asks for a **six-digit code sent to the person's email**, and so does changing a sign-in email (the code goes to the new address, and the old one is told);
-- people get an **email after every sign-in** to their account (time, device, IP address), and when wrong tries block it.
+- people can get an **email after every sign-in** to their account (time, device, IP address), and when wrong tries block it.
 
 Signing in with Google needs no code: Google has already checked the person.
 
-The emails come from a Gmail account. Render's free plan blocks outgoing email (SMTP), so the API hands each message to a small function on the website, [`frontend/src/app/api/send-mail/route.ts`](../frontend/src/app/api/send-mail/route.ts), which Vercel runs:
+It is all done in the console, with nothing to add on Vercel or Render:
+
+1. **Check the accounts.** Everyone needs an email they can open (*Users & roles*, or each person in *Settings → My account*). Accounts on `@bizfinder.ph`, such as the sample ones, are asked for a real address at their next sign-in.
+2. **Gmail app password.** Turn on 2-Step Verification for the Gmail account that will send the emails ([myaccount.google.com/security](https://myaccount.google.com/security)), then create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and copy its 16 letters. A new Gmail account just for BizFinder is best: everyone who gets an email sees the address it came from.
+3. As an administrator, open **Settings → Accounts & security → Email codes** and follow its three steps:
+   1. enter the Gmail address and the app password, then **Save account**;
+   2. **Send a test email**: it goes to your own address, and says what is wrong when it fails;
+   3. once it has arrived, turn on **Ask for a code at each sign-in** and **Email staff about sign-ins**.
+
+The app password is stored encrypted in the database (with a key made from `PROXY_SECRET`) and is never shown again. Codes and alerts only switch on after a test email went through, and saving a new app password pauses them until the next test does, so a typing mistake can't lock everyone out. Gmail sends up to 500 emails a day, enough for about 250 sign-ins.
+
+Render's free plan blocks outgoing email (SMTP), so the API hands each message to a small function on the website, [`frontend/src/app/api/send-mail/route.ts`](../frontend/src/app/api/send-mail/route.ts), which Vercel runs. It only accepts requests that carry `PROXY_SECRET`, which both already have from steps 4 and 5. Without `PROXY_SECRET` (your own computer, Docker), the API sends straight to Gmail.
 
 ```
 Render (the API) ──► Vercel /api/send-mail ──► Gmail ──► the person
 ```
 
-**The easy way, on Windows:** double-click **`setup-email.bat`** in the project folder. It opens each page, copies each value for you, and tests the Gmail account and the website before anything is switched on. The same by hand:
-
-1. **Check the accounts.** Everyone needs an email they can open (*Users & roles*, or each person in *Settings → My account*). Accounts on `@bizfinder.ph`, such as the sample ones, are asked for a real address at their next sign-in. Then stay signed in as an administrator in that browser tab until you are done.
-2. **Gmail app password.** Turn on 2-Step Verification for the Gmail account that will send the emails ([myaccount.google.com/security](https://myaccount.google.com/security)), then create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and copy its 16 letters. A new Gmail account just for BizFinder is best: everyone who gets an email sees the address it came from.
-3. **A secret** that only Vercel and Render know. On your computer:
-
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-   ```
-
-4. **Vercel** → the project → **Settings → Environment Variables**, add for *Production*:
-
-   | Name | Value |
-   |---|---|
-   | `SMTP_USER` | the Gmail address |
-   | `SMTP_PASSWORD` | the app password |
-   | `MAIL_RELAY_SECRET` | the secret |
-
-   Then **Deployments → the latest one → ⋯ → Redeploy**: settings only reach new deployments.
-5. **Render** → `bizfinder-api` → **Environment**: add `MAIL_RELAY_SECRET` with the same secret and save. Render redeploys; from then on, signing in with a password needs a code.
-6. In the tab where you are still signed in: **Settings → Accounts & security → Email and two-step sign-in → Send a test email**. If it doesn't work, it says why.
-
-**If codes don't arrive**, or to switch codes off, delete `MAIL_RELAY_SECRET` on Render: once Render has redeployed, signing in needs only the password again. Gmail sends up to 500 emails a day, enough for about 250 sign-ins.
-
-On your own computer or server, where SMTP isn't blocked, skip the relay: put `SMTP_USER` and `SMTP_PASSWORD` in `backend/.env.local` (or the server's environment) and restart the API.
+**If codes stop arriving and nobody can sign in:** sign in with Google if it is set up, and turn the codes off on the same page. Or, from your computer: `$env:DATABASE_URL = "<Neon connection string>"` then `npm run email:off`. Signing in then needs only the password; the account stays saved, so you can send a test email and turn codes on again once it works.
 
 ### What to expect on the free plans
 
@@ -170,11 +157,11 @@ On your own computer or server, where SMTP isn't blocked, skip the relay: put `S
 | Render build: `tsup: not found` | The build command must install development tools: `npm ci --include=dev && npm run build -w backend` (as in `render.yaml`). |
 | Render log: `password authentication failed` or `could not connect` | Check `DATABASE_URL` on Render (copy it again from Neon → Connect). |
 | Lost the temporary admin password, forgot a password, or sign-in is blocked after wrong tries | From your computer: `$env:DATABASE_URL = "<Neon connection string>"` then `npm run user:password -- admin@bizfinder.ph` prints a new temporary password (add `"new password"` to set one yourself). It also lifts a sign-in block and reactivates a suspended account. A block also ends by itself after 5 to 15 minutes. |
-| Sign-in codes don't arrive | Look in the spam folder. *Settings → Accounts & security → Send a test email* says what's wrong (usually `MAIL_RELAY_SECRET` not exactly the same on Vercel and Render, or Vercel not redeployed after adding it). Nobody can sign in? Delete `MAIL_RELAY_SECRET` on Render: after its redeploy, the password is enough again (step 8). |
-| Render log: `MAIL_RELAY_SECRET must be …` and the new version doesn't start | The secret is shorter than 24 characters: make a new one as in step 8 and put it on both sides. Until then Render keeps running the previous version. |
+| Sign-in codes don't arrive | Look in the spam folder. *Settings → Accounts & security → Email codes → Send a test email* says what is wrong (usually the app password, or `PROXY_SECRET` not exactly the same on Vercel and Render). Nobody can sign in? See the end of step 8 (`npm run email:off`). |
+| *Email codes* asks to enter the app password again | `PROXY_SECRET` changed since the app password was saved, and it is the key that encrypts it: enter the app password again and send a test email. |
 | You're signed out right after signing in | `APP_URL` on Render must be the exact `https://` Vercel address. |
 | Pages keep saying *waking up* for minutes | Open the Render logs; the service may have failed to start (often `DATABASE_URL`). |
-| Google: `redirect_uri_mismatch` | The redirect URI in Google Cloud must be `APP_URL` + `/api/auth/google/callback`. |
+| Google: `redirect_uri_mismatch` | Google only accepts an address listed exactly under *Authorized redirect URIs* (not *JavaScript origins*) of the OAuth client that BizFinder uses: `APP_URL` + `/api/auth/google/callback`, e.g. `https://YOUR-SITE.vercel.app/api/auth/google/callback` (https, no slash at the end). *Settings → Accounts & security → Sign in with Google* shows the address to copy. Check that the client ID there is the same as the client you edited in Google Cloud (`GOOGLE_CLIENT_ID` on Render, if set, wins over the one saved in Settings). After saving in Google Cloud, wait a few minutes before trying again. On Google's error page, *error details* shows the address BizFinder sent. |
 | Neon: `project size limit exceeded` | Storage is full (1 GB on the free plan): remove old imports' records you don't need, or upgrade. |
 
 ---
@@ -221,7 +208,7 @@ npm run data:osm --workspace backend      # ~300,000 places from OpenStreetMap (
 **Frontend** (Vercel, Netlify…):
 - **Root directory:** `frontend`; install from the repository root (`cd .. && npm ci --include=dev`).
 - **Build command:** `npm run build` · **Output:** Next.js default.
-- **Environment:** `BACKEND_URL`, `APP_URL`, and `PROXY_SECRET` (same value as the backend); for the mail relay, also `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_RELAY_SECRET` (step 8).
+- **Environment:** `BACKEND_URL`, `APP_URL`, and `PROXY_SECRET` (same value as the backend; the mail relay also needs it, step 8).
 - Or deploy `frontend/Dockerfile` (standalone Next.js server).
 
 ## Environment variables
@@ -236,7 +223,7 @@ npm run data:osm --workspace backend      # ~300,000 places from OpenStreetMap (
 | `WORKER` | no | `separate` (default: run `npm run worker` too) or `embedded` (the worker runs inside the API; idle-friendly for databases that scale to zero) |
 | `WORKER_IDLE_MINUTES` | no | Embedded worker: minutes it keeps checking for work after the last visitor (default 5) |
 | `DATABASE_LISTEN` | no | LISTEN/NOTIFY between processes (default on, off with `WORKER=embedded`) |
-| `PROXY_SECRET` | recommended across hosts | Same value as the frontend's: the backend then trusts the visitor IP the frontend forwards (sign-in limits, rate limits, audit log, sign-in alerts) |
+| `PROXY_SECRET` | recommended across hosts | Same value as the frontend's: the backend then trusts the visitor IP the frontend forwards (sign-in limits, rate limits, audit log, sign-in alerts) and sends email through the website's mail relay (step 8). It is also the key that encrypts the email account's app password: after changing it, enter the app password again |
 | `STORAGE_DIR` | recommended | Folder for uploads and error reports (default `./storage`) |
 | `DATABASE_POOL_MAX`, `DATABASE_WORKER_POOL_MAX` | no | Connections of the API (default 12) and of an embedded worker (default 6) |
 | `CORS_ORIGINS` | no | Only if browsers call the API directly instead of through the frontend |
@@ -244,9 +231,6 @@ npm run data:osm --workspace backend      # ~300,000 places from OpenStreetMap (
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | first run | First administrator created by the seed |
 | `BIZFINDER_DEMO` | never in production | `1` creates demo staff accounts with a public password |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Sign in with Google. Alternatively enter them in *Settings → Accounts & security*; the environment wins when both are set |
-| `MAIL_RELAY_SECRET` | no | Email through the website's mail relay (step 8); switches on sign-in codes and sign-in alerts. At least 24 characters, the same as on the frontend |
-| `MAIL_RELAY_URL` | no | Only when the relay isn't at `APP_URL/api/send-mail`; must be `https://` |
-| `SMTP_USER`, `SMTP_PASSWORD` | no | Email straight from the API, where SMTP isn't blocked (your own server): a Gmail address and an app password. `SMTP_HOST` and `SMTP_PORT` (default `smtp.gmail.com`, 465) for another provider. Also switches on sign-in codes |
 
 **Frontend**
 
@@ -254,11 +238,10 @@ npm run data:osm --workspace backend      # ~300,000 places from OpenStreetMap (
 |---|---|---|
 | `BACKEND_URL` | yes | Where the frontend reaches the API |
 | `APP_URL` | yes in production | Public site address (link previews) |
-| `PROXY_SECRET` | recommended across hosts | Same value as the backend's (see above) |
+| `PROXY_SECRET` | recommended across hosts | Same value as the backend's (see above); the mail relay only accepts requests that carry it |
 | `NEXT_PUBLIC_LIVE_MODE` | no | Live updates: `sse` (default) or `poll` (automatic on Vercel) |
 | `BIZFINDER_DEMO` | no | `1` lists demo accounts on the sign-in page |
 | `NEXT_PUBLIC_MAP_STYLE_LIGHT`, `_DARK`, `_STREETS` | no | Custom MapLibre style URLs (build-time) |
-| `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_RELAY_SECRET` | for the mail relay | The Gmail address, its app password and the backend's `MAIL_RELAY_SECRET` (step 8). Read only by the server side; never prefix them with `NEXT_PUBLIC_`. `SMTP_HOST`, `SMTP_PORT` for another provider |
 
 ## Operating
 
@@ -267,4 +250,4 @@ npm run data:osm --workspace backend      # ~300,000 places from OpenStreetMap (
 - **Statistics** refresh automatically after imports and edits; *Settings → System & jobs* can refresh them on demand.
 - **Backups:** use your database provider's backups (Neon keeps a restore window) or `pg_dump`; also back up `STORAGE_DIR` if you keep uploaded files.
 - **Sign in with Google:** in Google Cloud Console → Credentials, create an OAuth client ID (*Web application*) with your `APP_URL` as the JavaScript origin and `APP_URL/api/auth/google/callback` as the redirect URI, then save the ID and secret in *Settings → Accounts & security* (or the variables above). Each staff member connects their own Google account in *Settings → My account*.
-- **Security checklist:** HTTPS, no account left on the demo password (`npm run db:copy` takes care of that), `BIZFINDER_DEMO` unset, `PROXY_SECRET` set on both apps, the database reachable only with its password over TLS, and email set up (step 8) so that signing in also needs a code sent by email. Secrets (`DATABASE_URL`, `SMTP_PASSWORD`, `MAIL_RELAY_SECRET`, the Google client secret) live only in the platforms' environment settings and your own `.env.local` files, never in the repository.
+- **Security checklist:** HTTPS, no account left on the demo password (`npm run db:copy` takes care of that), `BIZFINDER_DEMO` unset, `PROXY_SECRET` set on both apps, the database reachable only with its password over TLS, and email set up (step 8) so that signing in also needs a code sent by email. Secrets (`DATABASE_URL`, `PROXY_SECRET`) live only in the platforms' environment settings and your own `.env.local` files, never in the repository; the Gmail app password and the Google client secret are entered in the console and kept in the database (the app password encrypted).

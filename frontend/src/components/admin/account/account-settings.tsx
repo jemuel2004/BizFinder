@@ -391,13 +391,14 @@ function EmailForm({ me, onUser }: { me: SessionUser; onUser: (u: SessionUser) =
 
 // --- Two-step sign-in ---------------------------------------------------------------------------
 
-/** Whether signing in asks for a code sent by email: set up by an administrator, for everyone at once. */
+/** Whether signing in asks for a code sent by email: turned on by an administrator, for everyone at once. */
 function TwoStep({ data, email, isAdmin }: { data: AccountOverview; email: string; isAdmin: boolean }) {
-  const { enabled, emailReachable } = data.twoStep;
+  const { enabled, alerts, emailReachable } = data.twoStep;
+  const alertText = alerts ? " You also get an email after every sign-in, so a sign-in by someone else doesn't go unnoticed." : "";
   const [Icon, tone, title, text] = !enabled
-    ? [ShieldOff, "bg-surface-muted text-muted", "Off for now", "An administrator hasn't set up email yet. Once it is set up, signing in with your password also asks for a 6-digit code sent to your email, and you get an email after every sign-in."] as const
+    ? [ShieldOff, "bg-surface-muted text-muted", "Off for now", `An administrator hasn't turned on sign-in codes yet. Once they do, signing in with your password also asks for a 6-digit code sent to your email.${alertText}`] as const
     : emailReachable
-      ? [MailCheck, "bg-success-soft text-success-ink", "On", <>Each time you sign in with your password, a 6-digit code is sent to <EmailText email={email} />. You also get an email after every sign-in, so a sign-in by someone else doesn&apos;t go unnoticed.</>] as const
+      ? [MailCheck, "bg-success-soft text-success-ink", "On", <>Each time you sign in with your password, a 6-digit code is sent to <EmailText email={email} />.{alertText}</>] as const
       : [MailWarning, "bg-warning-soft text-warning-ink", "Needs an email you can open", <><EmailText email={email} /> can&apos;t receive email, so at your next sign-in you&apos;ll be asked for an address you can open. Change your email above to skip that step.</>] as const;
   return (
     <div className="flex items-start gap-3">
@@ -406,7 +407,7 @@ function TwoStep({ data, email, isAdmin }: { data: AccountOverview; email: strin
         <p className="text-sm font-medium">{title}</p>
         <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{text}</p>
         {!enabled && isAdmin && (
-          <p className="mt-2 text-[13px]"><Link href="/admin/settings/security#email" className="link">Set up email in Accounts &amp; security</Link></p>
+          <p className="mt-2 text-[13px]"><Link href="/admin/settings/security#email" className="link">Turn on sign-in codes in Accounts &amp; security</Link></p>
         )}
         {enabled && <p className="mt-2 text-xs text-subtle">Signing in with Google doesn&apos;t ask for a code: Google already checked it&apos;s you.</p>}
       </div>
