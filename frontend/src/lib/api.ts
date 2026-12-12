@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { SESSION_COOKIES } from "./session-cookie";
 
 /**
  * Server-side client for the BizFinder API, used by server components. Public
@@ -30,8 +31,8 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
   const h = new Headers({ accept: "application/json" });
   if (opts.auth) {
     const jar = await cookies();
-    const session = jar.get("bizfinder_session");
-    if (session) h.set("cookie", `bizfinder_session=${session.value}`);
+    const session = SESSION_COOKIES.map((name) => jar.get(name)).filter((c) => c !== undefined);
+    if (session.length) h.set("cookie", session.map((c) => `${c.name}=${c.value}`).join("; "));
     const incoming = await headers();
     const ua = incoming.get("user-agent");
     if (ua) h.set("user-agent", ua);

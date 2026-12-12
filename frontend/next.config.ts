@@ -25,8 +25,19 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // Browsers that reached the site over https keep using https (ignored on http, as in local development).
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
           { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=()" },
+        ],
+      },
+      {
+        // Pages only. Answers under /api keep the API's own, stricter rules (a deny-all policy and no
+        // framing at all), which the /api proxy passes on: these would replace them.
+        source: "/:path((?!api/).*)",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // Only this site may frame its pages; no plugins; forms and <base> stay on this site.
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" },
         ],
       },
     ];

@@ -27,7 +27,7 @@ The staff console is at **http://localhost:3000/admin**. With `BIZFINDER_DEMO=1`
 
 Each role sees only its own pages and buttons; the API refuses the rest. The full table is in `shared/src/permissions.ts` and on the *Users & roles* page.
 
-On the sign-in page you can also click a demo account to sign in with it. Passwords are case-sensitive (the form warns when Caps Lock is on). After 5 wrong tries an account pauses for 15 minutes; a forgotten password or a paused or suspended account is fixed with `npm run user:password -- <email>` (prints a temporary password) or `npm run user:password -- <email> "new password"`.
+On the sign-in page you can also click a demo account to sign in with it. Passwords are case-sensitive (the form warns when Caps Lock is on). After 5 wrong tries in a row, sign-in with that email is blocked for 5 minutes (then 10, then 15); a forgotten password, a blocked or a suspended account is fixed with `npm run user:password -- <email>` (prints a temporary password) or `npm run user:password -- <email> "new password"`.
 
 ## Running the backend and frontend
 
@@ -37,6 +37,7 @@ On the sign-in page you can also click a demo account to sign in with it. Passwo
 | `start-backend.bat` | `npm run dev:backend` | database, API and worker | http://localhost:4000/api/health |
 | `start-frontend.bat` | `npm run dev:frontend` | the website only (start the backend first) | http://localhost:3000 |
 | `setup.bat` | `npm run setup` | first-time setup (add `--skip-data` to skip the OpenStreetMap download) | |
+| `setup-email.bat` | | guided setup of sign-in codes by email on the deployed site ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), step 8) | |
 
 On macOS or Linux use `./start.sh setup|dev|backend|frontend|prod` with your own PostgreSQL + PostGIS (set `DATABASE_URL` in `backend/.env.local`), or Docker: `cp .env.docker.example .env && docker compose up -d --build`.
 
@@ -94,6 +95,20 @@ Every staff member manages their own account in **Settings → My account** (als
 
 Google identifies a person by their Google account id, never by the email alone, and every sign-in is checked with state, PKCE and nonce.
 
+## Security
+
+- **Passwords** are hashed with scrypt (N = 2^15; older hashes are upgraded at the next sign-in). Unknown addresses take the same time as real ones, so the sign-in form doesn't reveal who has an account.
+- **Blocking:** 5 wrong passwords or codes in a row block sign-in with that email for 5 minutes, the next 5 for 10, then 15 minutes each time, even with the right password. It is kept in the database, works the same for addresses without an account, and the number is set in *Settings → Accounts & security*. Each internet connection is also limited to 60 failed sign-ins in 15 minutes. `npm run user:password -- <email>` lifts a block.
+- **Two-step sign-in:** once email is set up ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), step 8, or double-click `setup-email.bat`), signing in with a password and changing a sign-in email also need a six-digit code sent by email. A code works once, for 10 minutes, only in the browser that asked for it; wrong codes count as wrong passwords; only hashes are stored. Signing in with Google needs no code.
+- **Sign-in alerts** by email: after every sign-in (time, device, IP address), when wrong tries block an account, and to the old address when the sign-in email changes.
+- **Temporary passwords** (new accounts, resets, `npm run db:copy`) must be replaced first: until then the API refuses every other staff request.
+- **Sessions** are kept in PostgreSQL (only a SHA-256 hash of the token) behind an HttpOnly, SameSite=Lax cookie, named `__Host-…` and Secure on HTTPS. Signing in always starts a new session; changing the password, a reset or a suspension ends the others.
+- **Forged requests:** anything that changes data must come from the site itself (Origin check), on top of the SameSite cookie.
+- **Headers:** the API answers with a deny-all Content-Security-Policy, `nosniff`, `X-Frame-Options: DENY` and HSTS on HTTPS; the website limits framing, plugins, `<base>` and form targets, and also sends HSTS.
+- Every request is validated (zod), all SQL is parameterised, every staff endpoint checks the role's permissions (hiding a button is never the only protection), errors never show database details, and important actions go to the audit log.
+
+`npm test -w backend` checks sign-in blocking, codes and sessions against the local database (it refuses to run against any other).
+
 ## Printing
 
 Every page prints on A4 with the site's letterhead, the page title, who printed it and when, a reference number, and *Page X of Y* on every page; navigation, buttons and maps are left out and dark mode prints light. Three pages have their own printed layout: a **report** (Reports & exports, with Prepared/Reviewed/Approved signature lines), a **place fact sheet** (with a satellite view and a QR code to the live page) and an **area profile**.
@@ -115,18 +130,20 @@ backend/src/
   modules/                             one router per area: public, pois, areas, tiles, insights, exports, live,
                                        auth (sign-in, My account, Google), media,
                                        admin/{dashboard, pois, imports, sources, quality, corrections, analytics,
-                                       users, audit, settings, google}
+                                       users, audit, settings, google, email}
   lib/imports/                         the import engine: readers/ (csv, xlsx, json, xml, shapefile, gpkg), formats,
                                        normalize (column mapping and cleaning), classifier, copy (COPY writer),
                                        pipeline (stages), uploads (chunked), batches, runner
   lib/                                 pois (search), tiles (vector tiles), stats, geo, duplicates, exports,
-                                       auth (sessions, passwords, Google), events (live updates), media, …
+                                       auth (sessions, passwords, Google, sign-in blocks, email codes),
+                                       mail (sending, security emails), events (live updates), media, …
   database/                            migrations/, migrate, seed, local-db.mjs, loaders/ (geography, OSM, files)
 frontend/src/
   app/(public)/                        home, directory, map, places/[id], nearby, insights, areas, about, suggest
   app/admin/                           dashboard, places, imports, sources, quality, corrections, analytics,
                                        reports, users, audit, settings/[account|group|taxonomy|geography|system]
   app/api/[...path]/route.ts           forwards /api to the backend (so the two can be hosted anywhere)
+  app/api/send-mail/route.ts           mail relay for the backend's emails (docs/DEPLOYMENT.md, step 8)
   components/                          ui/ (design system), layout/, poi/, map/, charts/, insights/, admin/, home/,
                                        live/ (live updates), print/ (print template), auth/
   lib/                                 api (server), client (browser), uploader (chunked uploads), meta, live

@@ -209,6 +209,8 @@ export type SessionUser = {
   categoryScope: number[];
   regionScope: string[];
   mustChangePassword: boolean;
+  /** How this session was started (only for the signed-in staff member's own session). */
+  signInMethod?: "password" | "google";
   /** Profile photo (large and small), or null for initials. */
   avatarUrl: string | null;
   avatarThumbUrl: string | null;
@@ -236,6 +238,38 @@ export type AccountSession = {
 
 export type AccountActivity = { id: number; action: string; summary: string | null; ip: string | null; userAgent: string | null; createdAt: string };
 
+/** What waits for the six-digit code sent by email: a sign-in, or a new sign-in email (My account). */
+export type EmailCodePurpose = "login" | "email";
+
+/** The step that asks for the code sent by email. */
+export type EmailCodeStep = {
+  purpose: EmailCodePurpose;
+  /** Where the code went; null while the account has no address that can receive email (one is asked for first). */
+  email: string | null;
+  /** Seconds the code still works (0 before the first one is sent). */
+  expiresIn: number;
+  /** Seconds until another code can be sent. */
+  resendIn: number;
+};
+
+/** The staff member who just signed in. */
+export type SignedInUser = { id: string; email: string; fullName: string; role: Role; mustChangePassword: boolean };
+
+/** The answer to the email and password: signed in, or the code sent by email comes next. */
+export type LoginResult = { ok: true; user: SignedInUser; code?: undefined } | { ok: true; code: EmailCodeStep; user?: undefined };
+
+/** Settings → Accounts & security → Email and two-step sign-in. */
+export type EmailStatus = {
+  /** Email is set up: sign-in asks for a code sent by email, and staff get sign-in alerts. */
+  enabled: boolean;
+  /** Straight to an SMTP server, or through the website's mail relay. */
+  via: "smtp" | "relay" | null;
+  /** Staff accounts on addresses that can't receive email: they are asked for a real one at their next sign-in. */
+  unreachableAccounts: number;
+  /** Where "Send a test email" sends to: the administrator's own address, or null when it can't receive email. */
+  testTo: string | null;
+};
+
 /** Everything Settings → My account shows. */
 export type AccountOverview = {
   user: SessionUser;
@@ -243,6 +277,8 @@ export type AccountOverview = {
   lastLoginAt: string | null;
   passwordChangedAt: string | null;
   passwordMinLength: number;
+  /** Sign-in asks for a code sent to the sign-in email (set up by an administrator). */
+  twoStep: { enabled: boolean; emailReachable: boolean };
   google: {
     /** An administrator has set up sign-in with Google and it is turned on. */
     available: boolean;
@@ -412,4 +448,4 @@ export type ReportTable = {
   filters: Record<string, string>;
 };
 
-export type ApiErrorBody = { error: string; code?: string; fieldErrors?: Record<string, string> };
+export type ApiErrorBody = { error: string; code?: string; fieldErrors?: Record<string, string>; retryAfter?: number };

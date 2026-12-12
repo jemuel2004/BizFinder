@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Building2, MapPin, Map as MapIcon } from "lucide-react";
 import { formatNumber } from "@bizfinder/shared/format";
-import { GoogleMark } from "@/components/auth/google-mark";
 import { LoginGlobe } from "@/components/auth/login-globe";
 import { Brand, SiteName } from "@/components/layout/brand";
 import { api } from "@/lib/api";
@@ -100,22 +99,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 {errorText}
               </p>
             )}
-            {providers.google && (
-              <>
-                {/* A full page visit: the browser goes to Google and comes back signed in */}
-                <a
-                  href={`/api/auth/google/start?mode=login&next=${encodeURIComponent(next)}`}
-                  className="mt-8 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface text-[15px] font-medium shadow-xs transition-[border-color,box-shadow,background-color] hover:border-line-strong hover:bg-surface-muted hover:shadow-sm"
-                >
-                  <GoogleMark className="size-5" /> Continue with Google
-                </a>
-                <div className="mt-6 flex items-center gap-3 text-xs text-subtle" aria-hidden>
-                  <span className="h-px flex-1 bg-line" /> or sign in with your email <span className="h-px flex-1 bg-line" />
-                </div>
-              </>
-            )}
-            {/* Demo accounts (BIZFINDER_DEMO=1, local only) sign in with one click. */}
-            <LoginForm next={next} compact={providers.google} demo={demo ? { password: "BizFinder#2026", accounts: DEMO } : null} />
+            {/* "Continue with Google" (when set up), the email and password, then the code sent by email (when set up).
+                Demo accounts (BIZFINDER_DEMO=1, local only) sign in with one click. */}
+            <LoginForm next={next} google={providers.google} demo={demo ? { password: "BizFinder#2026", accounts: DEMO } : null} />
             <p className="mt-8 text-center text-xs text-subtle">Staff access only. Activity is recorded in the audit log.</p>
           </div>
         </div>

@@ -6,9 +6,12 @@ import { userInputSchema } from "@bizfinder/shared/validation";
 import { sql } from "@/config/database";
 import { permit, requireUser } from "@/lib/auth";
 import { hashPassword, temporaryPassword } from "@/lib/auth/password";
-import { revokeUserSessions } from "@/lib/auth/session";
+import { clearFailures } from "@/lib/auth/login-guard";
+import { cancelPendingCodes, revokeUserSessions } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { emit } from "@/lib/events";
+import { canReceiveMail, sendInBackground } from "@/lib/mail/mailer";
+import { emailChangedMail } from "@/lib/mail/security-mail";
 import { mediaUrl } from "@/lib/media";
 import { badRequest, conflict, handle, notFound, parseBody, uuidParam } from "@/utils/http";
 
@@ -66,6 +69,13 @@ usersRouter.patch("/users/:id", canManage, handle(async (req) => {
     UPDATE users SET email = ${b.email}, full_name = ${b.fullName}, role = ${b.role}, status = ${b.status}, category_scope = ${b.categoryScope},
            region_scope = ${b.regionScope}, updated_at = now() WHERE id = ${id}`;
   if (b.status === "suspended" && cur.status !== "suspended") await revokeUserSessions(id);
+  const emailChanged = b.email !== cur.email.toLowerCase();
+  if (emailChanged) {
+    // A sign-in or email change waiting for a code was for the old address.
+    await cancelPendingCodes(id);
+    // The old address would otherwise never hear about it.
+    if (canReceiveMail(cur.email)) sendInBackground(emailChangedMail({ email: cur.email, fullName: cur.full_name }, b.email, true));
+  }
   const changes = Object.fromEntries(
     ([["role", cur.role, b.role], ["status", cur.status, b.status], ["name", cur.full_name, b.fullName], ["email", cur.email.toLowerCase(), b.email]] as const).filter(([, a, z2]) => a !== z2).map(([k, a, z2]) => [k, [a, z2]]),
   );
@@ -76,11 +86,13 @@ usersRouter.patch("/users/:id", canManage, handle(async (req) => {
 
 usersRouter.post("/users/:id/reset-password", canManage, handle(async (req) => {
   const id = uuidParam(req);
-  const [u] = await sql<{ full_name: string }[]>`SELECT full_name FROM users WHERE id = ${id}`;
+  const [u] = await sql<{ full_name: string; email: string }[]>`SELECT full_name, email FROM users WHERE id = ${id}`;
   if (!u) throw notFound();
   const password = temporaryPassword();
   await sql`UPDATE users SET password_hash = ${await hashPassword(password)}, must_change_password = true, password_changed_at = now(), updated_at = now() WHERE id = ${id}`;
+  // Signs them out everywhere, ends sign-ins waiting for a code, and lifts a sign-in block.
   await revokeUserSessions(id);
+  await clearFailures(u.email);
   await audit("user.password_reset", { type: "user", id }, `Reset ${u.full_name}'s password`);
   return { ok: true, temporaryPassword: password };
 }));

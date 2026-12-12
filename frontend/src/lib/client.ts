@@ -4,7 +4,14 @@ import { toast } from "sonner";
 
 /** Browser-side API calls go through this site's /api proxy, carrying the session cookie. */
 export class ClientError extends Error {
-  constructor(public status: number, message: string, public fieldErrors?: Record<string, string>, public code?: string) {
+  constructor(
+    public status: number,
+    message: string,
+    public fieldErrors?: Record<string, string>,
+    public code?: string,
+    /** Seconds until trying again makes sense (for example while sign-in is blocked). */
+    public retryAfter?: number,
+  ) {
     super(message);
   }
 }
@@ -13,7 +20,7 @@ const UNAVAILABLE = "BizFinder is restarting or busy. Please try again in a few 
 
 async function parse<T>(res: Response): Promise<T> {
   const text = await res.text();
-  let body: { error?: string; fieldErrors?: Record<string, string>; code?: string } = {};
+  let body: { error?: string; fieldErrors?: Record<string, string>; code?: string; retryAfter?: number } = {};
   try {
     body = text ? JSON.parse(text) : {};
   } catch {
@@ -22,7 +29,8 @@ async function parse<T>(res: Response): Promise<T> {
   }
   if (!res.ok) {
     const fallback = res.status >= 502 && res.status <= 504 ? UNAVAILABLE : `Request failed (${res.status})`;
-    throw new ClientError(res.status, body.error ?? fallback, body.fieldErrors, body.code);
+    const retryAfter = typeof body.retryAfter === "number" ? body.retryAfter : Number(res.headers.get("retry-after")) || undefined;
+    throw new ClientError(res.status, body.error ?? fallback, body.fieldErrors, body.code, retryAfter);
   }
   return body as T;
 }

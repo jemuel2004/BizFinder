@@ -2,7 +2,8 @@ import cookieParser from "cookie-parser";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { corsOrigins, env } from "@/config/environment";
 import { sql } from "@/config/database";
-import { errorHandler, notFoundHandler, requestContext } from "@/middleware";
+import { errorHandler, notFoundHandler, originCheck, requestContext } from "@/middleware";
+import { checkMailSettings } from "@/lib/mail/mailer";
 import { noteActivity } from "@/lib/jobs/signal";
 import { apiRouter } from "@/modules";
 
@@ -12,10 +13,15 @@ function trustProxy(value: string) {
   return value;
 }
 
-function securityHeaders(_req: Request, res: Response, next: NextFunction) {
+function securityHeaders(req: Request, res: Response, next: NextFunction) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options", "DENY");
+  // API answers are data, never pages: they may not load anything or be framed. (Images set their own.)
+  res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  // Browsers that reached the API over https keep using https (behind a proxy: X-Forwarded-Proto, see TRUST_PROXY).
+  if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   res.setHeader("X-BizFinder", "api");
   next();
 }
@@ -38,6 +44,8 @@ function cors(req: Request, res: Response, next: NextFunction) {
 }
 
 export function createApp() {
+  // Half-filled email settings stop the start, with a message saying what is missing.
+  checkMailSettings();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", trustProxy(env.TRUST_PROXY));
@@ -47,6 +55,7 @@ export function createApp() {
   app.use(express.json({ limit: "2mb" }));
   app.use(cookieParser());
   app.use(requestContext);
+  app.use("/api", originCheck);
 
   /** Liveness only (no database query): for platform health checks that run every few seconds, so a
    *  database that scales to zero isn't kept awake by them. */

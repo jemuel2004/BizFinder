@@ -40,7 +40,8 @@ export function AdminShell({ user: initialUser, counts, children }: {
   const user = useMe(initialUser) ?? initialUser;
   const setMe = useSetMe();
   const [menu, setMenu] = useState(false);
-  // Only for a temporary password set by an administrator; otherwise passwords change in My account.
+  // A temporary password set by an administrator, in a session started with Google (a password sign-in is
+  // sent to /login/new-password first); otherwise passwords change in My account.
   const [pw, setPw] = useState(initialUser.mustChangePassword);
 
   // Each role sees only the pages its work needs (shared/permissions decides; the API enforces it).

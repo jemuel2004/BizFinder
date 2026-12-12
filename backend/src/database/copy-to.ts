@@ -21,7 +21,7 @@ import { hashPassword, temporaryPassword, verifyPassword } from "@/lib/auth/pass
 
 const DEMO_PASSWORD = "BizFinder#2026";
 // spatial_ref_sys belongs to PostGIS, which fills it on the target.
-const SKIP_DATA = ["sessions", "login_attempts", "oauth_states", "import_seen", "jobs", "spatial_ref_sys"];
+const SKIP_DATA = ["sessions", "login_attempts", "login_failures", "email_codes", "oauth_states", "import_seen", "jobs", "spatial_ref_sys"];
 
 function fail(message: string): never {
   console.error(`\n✖ ${message}\n`);

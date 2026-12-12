@@ -69,7 +69,10 @@ async function recoverInterrupted() {
 
 async function maintenance() {
   await sql`DELETE FROM sessions WHERE expires_at < now()`;
-  await sql`DELETE FROM login_attempts WHERE created_at < now() - interval '7 days'`;
+  // Sign-in security: failed sign-ins are kept for a day, codes sent by email for an hour (lib/auth/login-guard.ts, email-codes.ts).
+  await sql`DELETE FROM login_attempts WHERE created_at < now() - interval '1 day'`;
+  await sql`DELETE FROM login_failures WHERE last_failed_at < now() - interval '1 day' AND (blocked_until IS NULL OR blocked_until < now())`;
+  await sql`DELETE FROM email_codes WHERE created_at < now() - interval '1 hour'`;
   await sql`DELETE FROM oauth_states WHERE created_at < now() - interval '1 hour'`;
   await sql`DELETE FROM system_settings WHERE key LIKE ${HEARTBEAT_PREFIX + "%"} AND updated_at < now() - interval '1 day'`;
   await sql`DELETE FROM jobs WHERE status IN ('completed', 'cancelled') AND finished_at < now() - interval '30 days'`;

@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIES } from "@/lib/session-cookie";
 
 /** Sends signed-out visitors of the console to sign-in; roles are checked by the API and the pages. */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (pathname.startsWith("/admin") && !request.cookies.get("bizfinder_session")) {
+  if (pathname.startsWith("/admin") && !SESSION_COOKIES.some((name) => request.cookies.has(name))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(pathname + search)}`;

@@ -1,16 +1,19 @@
 /**
- * Sets a staff member's password from the command line: for a forgotten password, an account paused
+ * Sets a staff member's password from the command line: for a forgotten password, an account blocked
  * after too many failed sign-ins, or a suspended one. Works on any database DATABASE_URL points to,
  * also a deployed one (set DATABASE_URL to its connection string first).
  *
  *   npm run user:password -- admin@bizfinder.ph                     a temporary password, changed at the next sign-in
  *   npm run user:password -- admin@bizfinder.ph "my new password"   that password
  *
- * It also lifts a sign-in pause, reactivates a suspended account and signs the person out everywhere.
+ * It also lifts a sign-in block, reactivates a suspended account, ends sign-ins waiting for an email
+ * code and signs the person out everywhere.
  */
 import { sql } from "@/config/database";
 import { audit } from "@/lib/audit";
+import { clearFailures } from "@/lib/auth/login-guard";
 import { hashPassword, temporaryPassword } from "@/lib/auth/password";
+import { cancelPendingCodes } from "@/lib/auth/session";
 import { getSettings } from "@/lib/settings";
 
 function fail(message: string): never {
@@ -34,7 +37,8 @@ async function main() {
     UPDATE users SET password_hash = ${await hashPassword(password)}, must_change_password = ${chosen === undefined}, status = 'active',
            password_changed_at = now(), updated_at = now()
      WHERE id = ${user.id}`;
-  const [cleared] = await sql<{ n: number }[]>`WITH d AS (DELETE FROM login_attempts WHERE email = ${email} AND success = false RETURNING 1) SELECT count(*)::int AS n FROM d`;
+  const { wasBlocked } = await clearFailures(email);
+  await cancelPendingCodes(user.id);
   await sql`DELETE FROM sessions WHERE user_id = ${user.id}`;
   await audit("user.password_reset", { type: "user", id: user.id }, `Reset ${user.full_name}'s password from the command line`, { source: "command line" }, { userId: null });
 
@@ -42,7 +46,7 @@ async function main() {
   if (chosen === undefined) console.log(`\n  Temporary password (shown once):\n\n      ${password}\n\n  A new password is chosen right after signing in.`);
   else console.log("  Password set as given.");
   if (user.status !== "active") console.log("  The account was suspended and is active again.");
-  if (cleared.n) console.log(`  Lifted the sign-in pause (${cleared.n} failed attempt${cleared.n === 1 ? "" : "s"} cleared).`);
+  if (wasBlocked) console.log("  Lifted the sign-in block.");
   console.log("  Any open sessions of this account were signed out.\n");
 }
 

@@ -11,7 +11,7 @@ export const SETTING_GROUPS = [
   { id: "imports", label: "Imports & processing", description: "Uploads, parallel processing and how imported rows are treated." },
   { id: "quality", label: "Data quality", description: "Automatic duplicate merging and completeness rules." },
   { id: "corrections", label: "Corrections & feedback", description: "How visitors report problems and suggest places." },
-  { id: "security", label: "Accounts & security", description: "Sign-in with Google, sessions, sign-in protection and password rules." },
+  { id: "security", label: "Accounts & security", description: "Sign-in codes by email, sign-in with Google, sessions, sign-in protection and password rules." },
   { id: "exports", label: "Exports & downloads", description: "Limits and attribution for downloaded data." },
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number]["id"];
@@ -78,7 +78,7 @@ const defs = {
 
   // Security
   "security.sessionDays": { group: "security", type: "integer", default: 14, min: 1, max: 90, unit: "days", label: "Stay signed in for", help: "Staff sessions end after this long." },
-  "security.maxLoginAttempts": { group: "security", type: "integer", default: 5, min: 3, max: 20, label: "Failed sign-ins before a pause", help: "After this many wrong passwords in 15 minutes, sign-in for that account pauses." },
+  "security.maxLoginAttempts": { group: "security", type: "integer", default: 5, min: 3, max: 20, label: "Failed sign-ins before a block", help: "After this many wrong passwords or codes in a row, sign-in with that email is blocked for 5 minutes, then 10, then 15 minutes each time." },
   "security.passwordMinLength": { group: "security", type: "integer", default: 10, min: 8, max: 64, unit: "characters", label: "Minimum password length", help: "Applies to new passwords." },
 
   // Exports

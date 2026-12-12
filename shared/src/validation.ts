@@ -14,6 +14,16 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Enter your password").max(200),
 });
 
+/** The six-digit code sent by email. Spaces and dashes typed or pasted with it are ignored. */
+export const emailCodeSchema = z.object({
+  code: z.string().transform((v) => v.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{6}$/, "Enter the 6-digit code from the email")),
+});
+
+/** An address for the codes, from someone whose account has none that can receive email. */
+export const codeEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address").max(160),
+});
+
 export const emailChangeSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address").max(160),
   currentPassword: z.string().min(1, "Enter your current password").max(200),

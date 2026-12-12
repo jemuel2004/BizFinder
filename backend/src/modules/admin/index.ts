@@ -3,6 +3,7 @@ import { analyticsRouter } from "./analytics.routes";
 import { auditRouter } from "./audit.routes";
 import { correctionsRouter } from "./corrections.routes";
 import { dashboardRouter } from "./dashboard.routes";
+import { emailAdminRouter } from "./email.routes";
 import { googleAdminRouter } from "./google.routes";
 import { importsRouter } from "./imports.routes";
 import { poisAdminRouter } from "./pois.routes";
@@ -26,4 +27,5 @@ adminRouter.use(
   auditRouter,
   settingsRouter,
   googleAdminRouter,
+  emailAdminRouter,
 );

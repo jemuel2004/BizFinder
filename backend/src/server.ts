@@ -10,6 +10,7 @@ import { env } from "@/config/environment";
 import { closeDatabase, waitForDatabase } from "@/config/database";
 import { listenForEvents } from "@/lib/events";
 import { startWorker } from "@/lib/jobs/worker";
+import { mailVia } from "@/lib/mail/mailer";
 import { createApp } from "./app";
 
 async function main() {
@@ -20,6 +21,10 @@ async function main() {
   const worker = embedded ? await startWorker({ embedded: true, listen }) : null;
   const server = createApp().listen(env.PORT, env.HOST, () => {
     console.log(`[api] listening on http://${env.HOST === "0.0.0.0" ? "localhost" : env.HOST}:${env.PORT}${embedded ? " (with the worker)" : ""}`);
+    const via = mailVia();
+    console.log(via
+      ? `[api] email: on, ${via === "relay" ? "through the website's mail relay" : "by SMTP"} (sign-in codes and sign-in alerts)`
+      : "[api] email: not set up, so sign-in needs only the password (see docs/DEPLOYMENT.md, step 8)");
   });
   const shutdown = async (signal: string) => {
     console.log(`[api] ${signal} received, shutting down`);

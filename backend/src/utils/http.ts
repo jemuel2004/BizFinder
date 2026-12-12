@@ -9,6 +9,8 @@ export class HttpError extends Error {
     message: string,
     public code?: string,
     public fieldErrors?: Record<string, string>,
+    /** Seconds until trying again makes sense (sent as Retry-After and as retryAfter). */
+    public retryAfter?: number,
   ) {
     super(message);
   }

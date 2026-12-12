@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { can, inScope, type Permission } from "@bizfinder/shared/permissions";
 import type { SessionUser } from "@bizfinder/shared/types";
-import { forbidden, unauthorized } from "@/utils/http";
+import { forbidden, HttpError, unauthorized } from "@/utils/http";
 import { getCurrentUser } from "./session";
 
 export { getCurrentUser };
@@ -40,7 +40,16 @@ export function permit(permission: Permission) {
   };
 }
 
+/**
+ * Guards the whole console API (/api/admin). Someone signed in with a temporary password from an
+ * administrator can do nothing there until they have chosen their own (POST /api/auth/password):
+ * enforced here, not only by the console's password screen. A sign-in with Google doesn't use that
+ * password, so it isn't held up by it.
+ */
 export async function staffOnly(_req: Request, _res: Response, next: NextFunction) {
-  await requireUser();
+  const user = await requireUser();
+  if (user.mustChangePassword && user.signInMethod !== "google") {
+    throw new HttpError(403, "Choose your own password to continue: the one you signed in with is temporary.", "password_change_required");
+  }
   next();
 }

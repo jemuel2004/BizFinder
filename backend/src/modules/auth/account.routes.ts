@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { describeUserAgent } from "@bizfinder/shared/format";
-import type { AccountOverview, SessionUser } from "@bizfinder/shared/types";
+import type { AccountOverview, EmailCodeStep, SessionUser } from "@bizfinder/shared/types";
 import { emailChangeSchema } from "@bizfinder/shared/validation";
 import { sql } from "@/config/database";
 import { getCurrentUser, requireUser } from "@/lib/auth";
@@ -8,9 +8,13 @@ import {
   appOrigin, beginGoogle, finishGoogle, GoogleFlowError, googleConfig, googleReady, safeNext, sameState, STATE_COOKIE, takeState, type GoogleMode,
 } from "@/lib/auth/google";
 import { verifyPassword } from "@/lib/auth/password";
-import { createSession, currentSessionId } from "@/lib/auth/session";
+import { startCode } from "@/lib/auth/email-codes";
+import { clearFailures } from "@/lib/auth/login-guard";
+import { cancelPendingCodes, createSession, currentSessionId } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { emit } from "@/lib/events";
+import { canReceiveMail, mailEnabled, sendInBackground } from "@/lib/mail/mailer";
+import { loginAlertMail } from "@/lib/mail/security-mail";
 import { getSettings } from "@/lib/settings";
 import { rateLimit } from "@/middleware";
 import { HttpError, handle, notFound, parseBody, queryRecord } from "@/utils/http";
@@ -49,6 +53,7 @@ accountRouter.get("/me/account", handle(async (_req, res): Promise<AccountOvervi
     lastLoginAt: u.last_login_at?.toISOString() ?? null,
     passwordChangedAt: u.password_changed_at?.toISOString() ?? null,
     passwordMinLength: settings["security.passwordMinLength"],
+    twoStep: { enabled: mailEnabled(), emailReachable: canReceiveMail(user.email) },
     google: { available: googleReady(google), email: u.google_email, linkedAt: u.google_linked_at?.toISOString() ?? null },
     sessions: sessions.map((s) => ({
       id: s.id.slice(0, 16), current: s.id === current, method: s.method, ip: s.ip, userAgent: s.user_agent,
@@ -58,7 +63,11 @@ accountRouter.get("/me/account", handle(async (_req, res): Promise<AccountOvervi
   };
 }));
 
-accountRouter.patch("/me/email", rateLimit({ windowMs: 15 * 60_000, max: 10, key: "account-email" }), handle(async (req): Promise<SessionUser> => {
+/**
+ * Changes the sign-in email. When email is set up the new address only counts once the code sent to it
+ * is entered (/api/auth/code/verify): a typing mistake would otherwise lock the person out for good.
+ */
+accountRouter.patch("/me/email", rateLimit({ windowMs: 15 * 60_000, max: 10, key: "account-email" }), handle(async (req, res): Promise<{ ok: true; user: SessionUser; code?: EmailCodeStep }> => {
   const user = await requireUser();
   const { email, currentPassword } = parseBody(emailChangeSchema, req);
   const [row] = await sql<{ password_hash: string }[]>`SELECT password_hash FROM users WHERE id = ${user.id}`;
@@ -68,6 +77,10 @@ accountRouter.patch("/me/email", rateLimit({ windowMs: 15 * 60_000, max: 10, key
   if (email === user.email.toLowerCase()) throw new HttpError(422, "That is already your email address.", "invalid", { email: "That is already your email address." });
   const [taken] = await sql`SELECT 1 FROM users WHERE email = ${email} AND id <> ${user.id}`;
   if (taken) throw new HttpError(422, "Another staff account already uses that email address.", "invalid", { email: "Another staff account already uses that email address." });
+  if (mailEnabled()) {
+    if (!canReceiveMail(email)) throw new HttpError(422, "Use an email address you can open: a code is sent to it.", "invalid", { email: "Use an email address you can open: a code is sent to it." });
+    return { ok: true, user, code: await startCode(req, res, { purpose: "email", userId: user.id, email }) };
+  }
   try {
     await sql`UPDATE users SET email = ${email}, updated_at = now() WHERE id = ${user.id}`;
   } catch (err) {
@@ -76,7 +89,7 @@ accountRouter.patch("/me/email", rateLimit({ windowMs: 15 * 60_000, max: 10, key
   }
   await audit("user.email_changed", { type: "user", id: user.id }, `Changed their email to ${email}`, { email: [user.email, email] });
   await emit("user_changed", { id: user.id });
-  return { ...user, email };
+  return { ok: true, user: { ...user, email } };
 }));
 
 accountRouter.delete("/me/sessions/:id", handle(async (req) => {
@@ -94,6 +107,7 @@ accountRouter.delete("/me/sessions/:id", handle(async (req) => {
 accountRouter.post("/me/sessions/sign-out-others", handle(async () => {
   const user = await requireUser();
   const rows = await sql`DELETE FROM sessions WHERE user_id = ${user.id} AND id <> ${currentSessionId() ?? ""} RETURNING 1`;
+  await cancelPendingCodes(user.id, sql, "login");
   if (rows.length) await audit("auth.sessions_revoked", { type: "user", id: user.id }, `Signed out of ${rows.length} other device${rows.length === 1 ? "" : "s"}`);
   return { ok: true, count: rows.length };
 }));
@@ -172,13 +186,13 @@ accountRouter.get("/google/callback", async (req: Request, res: Response, next: 
       return res.redirect(303, `${ACCOUNT_PAGE}?google=linked#google`);
     }
 
-    let [u] = await sql<{ id: string; status: string }[]>`SELECT id, status FROM users WHERE google_sub = ${profile.sub}`;
+    let [u] = await sql<{ id: string; status: string; email: string; full_name: string }[]>`SELECT id, status, email, full_name FROM users WHERE google_sub = ${profile.sub}`;
     if (!u && profile.email && profile.emailVerified && (await googleConfig()).autoLink) {
       // Optional (Settings → Accounts & security): connect on first sign-in when the verified Google email is the staff email.
-      [u] = await sql<{ id: string; status: string }[]>`
+      [u] = await sql<{ id: string; status: string; email: string; full_name: string }[]>`
         UPDATE users SET google_sub = ${profile.sub}, google_email = ${profile.email}, google_linked_at = now(), updated_at = now()
          WHERE email = ${profile.email} AND google_sub IS NULL
-        RETURNING id, status`;
+        RETURNING id, status, email, full_name`;
       if (u) {
         await audit("user.google_linked", { type: "user", id: u.id }, `Connected Google account ${profile.email} at sign-in (same email)`, { googleEmail: profile.email, automatic: true }, { userId: u.id });
       }
@@ -190,7 +204,9 @@ accountRouter.get("/google/callback", async (req: Request, res: Response, next: 
     if (u.status !== "active") return res.redirect(303, failure(mode, "suspended"));
     await createSession(res, u.id, "google");
     if (profile.email) await sql`UPDATE users SET google_email = ${profile.email} WHERE id = ${u.id} AND google_email IS DISTINCT FROM ${profile.email}`;
+    await clearFailures(u.email);
     await audit("auth.login", { type: "user", id: u.id }, "Signed in with Google", { method: "google" }, { userId: u.id });
+    if (canReceiveMail(u.email)) sendInBackground(loginAlertMail({ email: u.email, fullName: u.full_name }, "google"));
     return res.redirect(303, safeNext(pending.next));
   } catch (err) {
     if (err instanceof GoogleFlowError) {

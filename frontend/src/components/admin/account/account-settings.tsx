@@ -4,13 +4,16 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Camera, Eye, EyeOff, History, KeyRound, LogIn, LogOut, Mail, Monitor, MonitorX, Pencil, ShieldCheck, Smartphone, Trash2, Unlink, UserRound, X,
+  Camera, Eye, EyeOff, History, KeyRound, LockKeyhole, LogIn, LogOut, Mail, MailCheck, MailWarning, Monitor, MonitorX, Pencil, ShieldCheck, ShieldOff,
+  Smartphone, Trash2, Unlink, UserRound, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "@bizfinder/shared/constants";
 import { describeUserAgent, formatDate, formatRelative } from "@bizfinder/shared/format";
 import { can } from "@bizfinder/shared/permissions";
-import type { AccountActivity, AccountOverview, AccountSession, SessionUser } from "@bizfinder/shared/types";
+import type { AccountActivity, AccountOverview, AccountSession, EmailCodeStep, SessionUser } from "@bizfinder/shared/types";
+import { EmailCodeForm, timed, type TimedStep } from "@/components/auth/email-code-form";
+import { EmailText } from "@/components/auth/email-text";
 import { GoogleMark } from "@/components/auth/google-mark";
 import { useMe, useSetMe } from "@/components/live/live-provider";
 import { CROP_PRESETS, ImageCropDialog, useImagePicker } from "@/components/media/image-crop-dialog";
@@ -81,7 +84,7 @@ export function AccountSettings({ initial, notice }: { initial: AccountOverview;
       <ProfileHeader data={data} me={me} onUser={updateUser} />
 
       <nav aria-label="On this page" className="flex flex-wrap gap-1.5">
-        {[["profile", "Profile"], ["email", "Email"], ["password", "Password"], ["google", "Google sign-in"], ["sessions", "Devices"], ["activity", "Activity"]].map(([id, label]) => (
+        {[["profile", "Profile"], ["email", "Email"], ["password", "Password"], ["two-step", "Two-step sign-in"], ["google", "Google sign-in"], ["sessions", "Devices"], ["activity", "Activity"]].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="inline-flex min-h-8 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3.5">{label}</a>
         ))}
       </nav>
@@ -101,6 +104,15 @@ export function AccountSettings({ initial, notice }: { initial: AccountOverview;
         description={data.passwordChangedAt ? `Last changed ${formatRelative(data.passwordChangedAt)}.` : "You haven't changed your password yet."}
       >
         <PasswordForm min={data.passwordMinLength} onDone={reload} />
+      </Section>
+
+      <Section
+        id="two-step"
+        icon={data.twoStep.enabled ? <ShieldCheck /> : <ShieldOff />}
+        title="Two-step sign-in"
+        description="A code sent by email, on top of your password."
+      >
+        <TwoStep data={data} email={me.email} isAdmin={can(me.role, "settings.manage")} />
       </Section>
 
       <Section
@@ -288,18 +300,43 @@ function EmailForm({ me, onUser }: { me: SessionUser; onUser: (u: SessionUser) =
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // With email set up, the new address waits for the code sent to it.
+  const [step, setStep] = useState<TimedStep | null>(null);
+
+  // A change that waits for its code (the page was reloaded) continues where it was.
+  useEffect(() => {
+    let alive = true;
+    getJson<{ code: EmailCodeStep | null }>("/api/auth/code")
+      .then((r) => {
+        if (!alive || r.code?.purpose !== "email") return;
+        setStep(timed(r.code));
+        setOpen(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const changed = (user: SessionUser) => {
+    onUser(user);
+    toast.success("Email address changed", { description: `Sign in with ${user.email} from now on.` });
+    setOpen(false);
+    setStep(null);
+    setEmail("");
+    setPassword("");
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErrors({});
     try {
-      const next = await send<SessionUser>("/api/auth/me/email", "PATCH", { email, currentPassword: password });
-      onUser(next);
-      toast.success("Email address changed", { description: `Sign in with ${next.email} from now on.` });
-      setOpen(false);
-      setEmail("");
-      setPassword("");
+      const res = await send<{ ok: true; user: SessionUser; code?: EmailCodeStep }>("/api/auth/me/email", "PATCH", { email, currentPassword: password });
+      if (res.code) {
+        setStep(timed(res.code));
+        setPassword("");
+      } else changed(res.user);
     } catch (err) {
       const e2 = err as ClientError;
       setErrors(e2.fieldErrors ?? { _: e2.message });
@@ -322,6 +359,21 @@ function EmailForm({ me, onUser }: { me: SessionUser; onUser: (u: SessionUser) =
       </div>
     );
   }
+  if (step) {
+    return (
+      <div className="max-w-md">
+        <EmailCodeForm<{ ok: true; user: SessionUser }>
+          step={step}
+          onStep={setStep}
+          onDone={(res) => changed(res.user)}
+          onRestart={(err) => {
+            setStep(null);
+            setErrors(err ? { _: err.message } : {});
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <form onSubmit={save} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -337,14 +389,39 @@ function EmailForm({ me, onUser }: { me: SessionUser; onUser: (u: SessionUser) =
   );
 }
 
+// --- Two-step sign-in ---------------------------------------------------------------------------
+
+/** Whether signing in asks for a code sent by email: set up by an administrator, for everyone at once. */
+function TwoStep({ data, email, isAdmin }: { data: AccountOverview; email: string; isAdmin: boolean }) {
+  const { enabled, emailReachable } = data.twoStep;
+  const [Icon, tone, title, text] = !enabled
+    ? [ShieldOff, "bg-surface-muted text-muted", "Off for now", "An administrator hasn't set up email yet. Once it is set up, signing in with your password also asks for a 6-digit code sent to your email, and you get an email after every sign-in."] as const
+    : emailReachable
+      ? [MailCheck, "bg-success-soft text-success-ink", "On", <>Each time you sign in with your password, a 6-digit code is sent to <EmailText email={email} />. You also get an email after every sign-in, so a sign-in by someone else doesn&apos;t go unnoticed.</>] as const
+      : [MailWarning, "bg-warning-soft text-warning-ink", "Needs an email you can open", <><EmailText email={email} /> can&apos;t receive email, so at your next sign-in you&apos;ll be asked for an address you can open. Change your email above to skip that step.</>] as const;
+  return (
+    <div className="flex items-start gap-3">
+      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", tone)}><Icon className="size-[18px]" /></span>
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{text}</p>
+        {!enabled && isAdmin && (
+          <p className="mt-2 text-[13px]"><Link href="/admin/settings/security#email" className="link">Set up email in Accounts &amp; security</Link></p>
+        )}
+        {enabled && <p className="mt-2 text-xs text-subtle">Signing in with Google doesn&apos;t ask for a code: Google already checked it&apos;s you.</p>}
+      </div>
+    </div>
+  );
+}
+
 // --- Password -----------------------------------------------------------------------------------
 
 function PasswordInput({ id, value, onChange, autoComplete }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string }) {
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
-      <Input id={id} type={show ? "text" : "password"} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} className="pr-10" />
-      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground">
+      <Input id={id} type={show ? "text" : "password"} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} className="pr-10 pointer-coarse:pr-12" />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-muted hover:text-foreground pointer-coarse:size-10">
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
     </div>
@@ -550,6 +627,7 @@ const ACTIVITY: Record<string, { icon: typeof LogIn; label?: string; tone: strin
   "auth.password_changed": { icon: KeyRound, label: "Changed your password", tone: "bg-accent-soft text-accent-ink" },
   "auth.session_revoked": { icon: MonitorX, tone: "bg-surface-muted text-muted" },
   "auth.sessions_revoked": { icon: MonitorX, tone: "bg-surface-muted text-muted" },
+  "auth.blocked": { icon: LockKeyhole, tone: "bg-danger-soft text-danger-ink" },
   "user.email_changed": { icon: Mail, tone: "bg-accent-soft text-accent-ink" },
   "user.profile_updated": { icon: UserRound, label: "Updated your name", tone: "bg-surface-muted text-muted" },
   "user.avatar_changed": { icon: Camera, label: "Changed your profile photo", tone: "bg-surface-muted text-muted" },
