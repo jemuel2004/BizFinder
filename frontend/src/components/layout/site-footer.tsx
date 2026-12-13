@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatDate } from "@bizfinder/shared/format";
 import type { Meta } from "@bizfinder/shared/types";
 import { Brand, SiteName } from "./brand";
+import { CookieSettingsButton } from "./cookie-consent";
 
 export function SiteFooter({ meta }: { meta: Meta | null }) {
   const groups = [
@@ -40,7 +41,12 @@ export function SiteFooter({ meta }: { meta: Meta | null }) {
             , ODbL. Boundaries: PSA PSGC. Basemap ©{" "}
             <a href="https://openfreemap.org" className="link text-subtle" target="_blank" rel="noreferrer">OpenFreeMap</a>.
           </p>
-          <p>© {new Date().getFullYear()} <SiteName /></p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {/* py: a 40px target on touch screens. */}
+            <Link href="/cookies" className="py-1 transition-colors hover:text-foreground pointer-coarse:py-3">Cookie policy</Link>
+            <CookieSettingsButton className="py-1 transition-colors hover:text-foreground pointer-coarse:py-3" />
+            <p>© {new Date().getFullYear()} <SiteName /></p>
+          </div>
         </div>
       </div>
     </footer>

@@ -1,31 +1,33 @@
 "use client";
 
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { applyTheme, setPref } from "@/lib/cookie-consent";
 import { cn } from "@/lib/utils";
 
 type Theme = "system" | "light" | "dark";
 
-/** Cycles system → light → dark, saved in a cookie so the server renders the right theme. */
+// The theme shown is <html data-theme> (stamped by the server, changed here or from another tab).
+const onThemeChange = (cb: () => void) => {
+  window.addEventListener("bizfinder:theme", cb);
+  return () => window.removeEventListener("bizfinder:theme", cb);
+};
+const shownTheme = (): Theme => {
+  const t = document.documentElement.dataset.theme;
+  return t === "light" || t === "dark" ? t : "system";
+};
+
+/**
+ * Cycles system → light → dark. Kept in the preference cookie when the visitor allows preference cookies (then
+ * the server renders it), otherwise for this visit.
+ */
 export function ThemeToggle({ className, tone = "default" }: { className?: string; tone?: "default" | "ink" }) {
-  const [theme, setTheme] = useState<Theme>("system");
-  useEffect(() => {
-    const t = document.documentElement.dataset.theme;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the server-stamped theme once
-    setTheme(t === "light" || t === "dark" ? t : "system");
-  }, []);
+  const theme = useSyncExternalStore(onThemeChange, shownTheme, (): Theme => "system");
   const next: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
   const apply = () => {
     const t = next[theme];
-    setTheme(t);
-    if (t === "system") {
-      delete document.documentElement.dataset.theme;
-      document.cookie = "bizfinder_theme=; path=/; max-age=0; samesite=lax";
-    } else {
-      document.documentElement.dataset.theme = t;
-      document.cookie = `bizfinder_theme=${t}; path=/; max-age=31536000; samesite=lax`;
-    }
-    window.dispatchEvent(new Event("bizfinder:theme"));
+    applyTheme(t === "system" ? null : t);
+    setPref("theme", t === "system" ? null : t);
   };
   const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
   const label = theme === "system" ? "Theme: follows your device" : theme === "light" ? "Theme: light" : "Theme: dark";

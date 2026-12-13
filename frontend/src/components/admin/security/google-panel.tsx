@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { ClientError, send } from "@/lib/client";
 import { live } from "@/lib/live";
-import { CopyValue, PanelHeader, Step, SwitchRow, type Status } from "./parts";
+import { SwitchRow } from "@/components/ui/switch";
+import { CopyValue, PanelHeader, Step, type Status } from "./parts";
 
 /**
  * Settings → Accounts & security → Google sign-in. An administrator registers BizFinder in Google Cloud

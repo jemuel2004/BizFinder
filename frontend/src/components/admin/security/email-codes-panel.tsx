@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
 import { ClientError, getJson, send } from "@/lib/client";
 import { live } from "@/lib/live";
-import { PanelHeader, Step, SwitchRow, type Status } from "./parts";
+import { SwitchRow } from "@/components/ui/switch";
+import { PanelHeader, Step, type Status } from "./parts";
 
 /**
  * Settings → Accounts & security → Email codes, in three steps: connect the account the emails come from

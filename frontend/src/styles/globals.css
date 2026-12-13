@@ -512,6 +512,19 @@
   bottom: var(--map-inset-bottom, 0px);
 }
 
+/* --- The cookie banner ------------------------------------------------------------------- */
+/* While the banner shows (components/layout/cookie-consent.tsx sets the variable to its height), every page can
+   scroll its last lines above it. The map screen keeps its exact height: the banner floats over the map there.
+   Not on paper, where the banner isn't printed. */
+@media screen {
+  body {
+    padding-bottom: var(--cookie-banner-space, 0px);
+  }
+  body:has([data-map-screen]) {
+    padding-bottom: 0;
+  }
+}
+
 /* --- Touch screens ------------------------------------------------------------------------ */
 @media (pointer: coarse) {
   /* iOS Safari zooms into a field whose text is under 16px when it is tapped, and the page stays zoomed: buttons end

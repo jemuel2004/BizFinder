@@ -108,6 +108,10 @@ Google identifies a person by their Google account id, never by the email alone,
 
 `npm test -w backend` checks sign-in blocking, codes, the email setup and sessions against the local database (it refuses to run against any other).
 
+## Cookies
+
+A banner asks each visitor once (and again after six months) which cookies the site may keep: **Essential only** or **Accept all**, with the details under **Cookie settings** (also in the site footer and in *My account*). It never blocks the page. Essential cookies (the sign-in session, the email-code and Google sign-in checks, and the answer itself) are always on. The preference cookie remembers the theme and the map style, and is written only with permission; without it, both last for the visit. There are no advertising, analytics or tracking cookies. The page `/cookies` lists every cookie, what it does and how long it is kept.
+
 ## Printing
 
 Every page prints on A4 with the site's letterhead, the page title, who printed it and when, a reference number, and *Page X of Y* on every page; navigation, buttons and maps are left out and dark mode prints light. Three pages have their own printed layout: a **report** (Reports & exports, with Prepared/Reviewed/Approved signature lines), a **place fact sheet** (with a satellite view and a QR code to the live page) and an **area profile**.
@@ -139,14 +143,16 @@ backend/src/
                                        secrets in the database), events (live updates), media, …
   database/                            migrations/, migrate, seed, local-db.mjs, loaders/ (geography, OSM, files)
 frontend/src/
-  app/(public)/                        home, directory, map, places/[id], nearby, insights, areas, about, suggest
+  app/(public)/                        home, directory, map, places/[id], nearby, insights, areas, about, suggest,
+                                       cookies (cookie policy)
   app/admin/                           dashboard, places, imports, sources, quality, corrections, analytics,
                                        reports, users, audit, settings/[account|group|taxonomy|geography|system]
   app/api/[...path]/route.ts           forwards /api to the backend (so the two can be hosted anywhere)
   app/api/send-mail/route.ts           mail relay for the backend's emails, where its host blocks SMTP (step 8)
   components/                          ui/ (design system), layout/, poi/, map/, charts/, insights/, admin/, home/,
                                        live/ (live updates), print/ (print template), auth/
-  lib/                                 api (server), client (browser), uploader (chunked uploads), meta, live
+  lib/                                 api (server), client (browser), uploader (chunked uploads), meta, live,
+                                       cookies + cookie-consent (the cookie banner's names and state)
 shared/src/                            constants, taxonomy, settings, permissions, types, validation, format, opening-hours
 ```
 

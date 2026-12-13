@@ -63,19 +63,18 @@ export function nullSafeFilters(style: StyleSpecification): StyleSpecification {
   return { ...style, layers: style.layers.map((l) => ("filter" in l && l.filter ? { ...l, filter: nullSafe(l.filter) as FilterSpecification } : l)) };
 }
 
-const KEY = "bizfinder.basemap";
-export function readSavedBasemap(fallback: BasemapId = "default"): BasemapId {
-  try {
-    const v = localStorage.getItem(KEY);
-    return BASEMAPS.some((b) => b.id === v) ? (v as BasemapId) : fallback;
-  } catch {
-    return fallback;
+/** The visitor's pick is remembered as the "basemap" preference (lib/cookie-consent.ts). */
+export const isBasemapId = (v: unknown): v is BasemapId => BASEMAPS.some((b) => b.id === v);
+
+/** The servers a visitor's browser loads the map from, for the cookie policy. */
+export function mapHosts(): string[] {
+  const hosts = new Set<string>();
+  for (const url of [STYLE_LIGHT, STYLE_DARK, STYLE_STREETS, GLYPHS, ESRI]) {
+    try {
+      hosts.add(new URL(url).hostname);
+    } catch {
+      // Not a full URL (a style on the site itself): nothing outside to name.
+    }
   }
-}
-export function saveBasemap(id: BasemapId) {
-  try {
-    localStorage.setItem(KEY, id);
-  } catch {
-    // Storage blocked: the choice just isn't remembered.
-  }
+  return [...hosts];
 }

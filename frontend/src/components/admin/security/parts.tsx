@@ -1,10 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Check, CircleCheck, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/bits";
-import { Toggle } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 /** Pieces shared by the sections of Settings → Accounts & security. */
@@ -44,20 +43,6 @@ export function Step({ n, title, done, children }: { n: number; title: string; d
       </h4>
       <div className="col-span-2 space-y-3 sm:col-span-1 sm:col-start-2">{children}</div>
     </li>
-  );
-}
-
-/** A switch with what it does; the whole row can be tapped. */
-export function SwitchRow({ label, help, checked, onChange, disabled }: { label: string; help: React.ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const helpId = useId();
-  return (
-    <label className={cn("flex items-start justify-between gap-4 rounded-xl border border-line p-3.5", disabled ? "cursor-not-allowed" : "cursor-pointer hover:border-line-strong")}>
-      <span className="min-w-0">
-        <span className="block text-sm font-medium">{label}</span>
-        <span id={helpId} className="mt-0.5 block text-xs leading-relaxed text-muted">{help}</span>
-      </span>
-      <Toggle checked={checked} onChange={onChange} disabled={disabled} label={label} describedBy={helpId} />
-    </label>
   );
 }
 

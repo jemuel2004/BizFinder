@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import type { SiteBranding } from "@bizfinder/shared/types";
 import { Providers } from "@/components/layout/providers";
 import { NavProgress } from "@/components/layout/nav-progress";
+import { savedTheme } from "@/lib/cookies";
 import { getMeta } from "@/lib/meta";
 import "@/styles/globals.css";
 
@@ -45,8 +46,9 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Read on the server so the first paint already has the visitor's theme.
-  const theme = (await cookies()).get("bizfinder_theme")?.value;
+  // Read on the server so the first paint already has the visitor's theme (kept only with preference cookies).
+  const jar = await cookies();
+  const theme = savedTheme((name) => jar.get(name)?.value);
   const meta = await getMeta();
   const branding: SiteBranding = {
     siteName: meta?.settings["site.name"] ?? "BizFinder",
@@ -59,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      data-theme={theme === "light" || theme === "dark" ? theme : undefined}
+      data-theme={theme}
       className={`${geist.variable} ${geistMono.variable} ${instrument.variable}`}
       suppressHydrationWarning
     >

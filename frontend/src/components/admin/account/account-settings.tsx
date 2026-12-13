@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Camera, Eye, EyeOff, History, KeyRound, LockKeyhole, LogIn, LogOut, Mail, MailCheck, MailWarning, Monitor, MonitorX, Pencil, ShieldCheck, ShieldOff,
+  Camera, Cookie, Eye, EyeOff, History, KeyRound, LockKeyhole, LogIn, LogOut, Mail, MailCheck, MailWarning, Monitor, MonitorX, Pencil, ShieldCheck, ShieldOff,
   Smartphone, Trash2, Unlink, UserRound, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import type { AccountActivity, AccountOverview, AccountSession, EmailCodeStep, S
 import { EmailCodeForm, timed, type TimedStep } from "@/components/auth/email-code-form";
 import { EmailText } from "@/components/auth/email-text";
 import { GoogleMark } from "@/components/auth/google-mark";
+import { CookieChoiceText, CookieSettingsButton } from "@/components/layout/cookie-consent";
 import { useMe, useSetMe } from "@/components/live/live-provider";
 import { CROP_PRESETS, ImageCropDialog, useImagePicker } from "@/components/media/image-crop-dialog";
 import { Avatar } from "@/components/ui/avatar";
@@ -84,7 +85,7 @@ export function AccountSettings({ initial, notice }: { initial: AccountOverview;
       <ProfileHeader data={data} me={me} onUser={updateUser} />
 
       <nav aria-label="On this page" className="flex flex-wrap gap-1.5">
-        {[["profile", "Profile"], ["email", "Email"], ["password", "Password"], ["two-step", "Two-step sign-in"], ["google", "Google sign-in"], ["sessions", "Devices"], ["activity", "Activity"]].map(([id, label]) => (
+        {[["profile", "Profile"], ["email", "Email"], ["password", "Password"], ["two-step", "Two-step sign-in"], ["google", "Google sign-in"], ["sessions", "Devices"], ["cookies", "Cookies"], ["activity", "Activity"]].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="inline-flex min-h-8 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3.5">{label}</a>
         ))}
       </nav>
@@ -133,6 +134,19 @@ export function AccountSettings({ initial, notice }: { initial: AccountOverview;
         action={data.sessions.length > 1 ? <SignOutOthers count={data.sessions.length - 1} onDone={reload} /> : null}
       >
         <SessionList sessions={data.sessions} onChange={reload} />
+      </Section>
+
+      <Section
+        id="cookies"
+        icon={<Cookie />}
+        title="Cookies on this device"
+        description="Which cookies this site may keep in this browser. Each browser asks once."
+        action={<CookieSettingsButton className={buttonClass("secondary", "sm")}><Cookie />Cookie settings</CookieSettingsButton>}
+      >
+        <p className="text-sm leading-relaxed text-muted">
+          <CookieChoiceText />{" "}
+          <Link href="/cookies" className="link">Cookie policy</Link>
+        </p>
       </Section>
 
       <Section id="activity" icon={<History />} title="Recent activity" description="Sign-ins and changes to your account. The full history is in the audit log.">
